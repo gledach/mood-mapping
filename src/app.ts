@@ -9,6 +9,7 @@ import { getCities, worldCities, idx, areaName, type CityData } from "./data";
 import type { Snapshot, SnapSummary, SnapWindow, WindowKey } from "./snapshot-types";
 import { WINDOW_KEYS } from "./snapshot-types";
 import { offlineStatus, enableOffline, disableOffline } from "./offline";
+import { t, getLang, setLang, detectLang, fmtN, moodName, moodNote, placeName, reasonName, weekday, cityName, timeOf, type Lang } from "./i18n";
 import {
   ALL_TIME, citySummary, shrinkScore, happinessColor, happinessIndex, happyAreas, happyPlaceTypes, hoursOf, mix, publish, summarize, sumMoods, topReasons,
   type PublishedCell, type Summary, type TimeFilter,
@@ -20,6 +21,9 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySele
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const params = new URLSearchParams(location.search);
 const cities = getCities();
+setLang(detectLang(params.get("lang"), navigator.languages ?? [navigator.language]));
+const cname = (id: string) => cityName(id);
+const mlow = (i: number) => moodName(i).toLowerCase();
 type Place = "munich" | "starnberg" | "world";
 const CITY_UNLOCK = 250; // prototype assumption: a city appears in the world view after 250 shares in the window
 
@@ -77,8 +81,8 @@ function colorOf(p: PublishedCell): string {
 }
 
 function windowLabel(f: TimeFilter = state.filter): string {
-  const days = f.days.every(Boolean) ? "Every day" : f.days.map((on, i) => (on ? WEEKDAYS[i] : null)).filter(Boolean).join(", ");
-  const hrs = f.from === 0 && f.to === 23 ? "all day" : `${String(f.from).padStart(2, "0")}:00–${String(f.to).padStart(2, "0")}:59`;
+  const days = f.days.every(Boolean) ? t("days.every") : f.days.map((on, i) => (on ? weekday(i) : null)).filter(Boolean).join(", ");
+  const hrs = f.from === 0 && f.to === 23 ? t("hours.all") : `${String(f.from).padStart(2, "0")}:00–${String(f.to).padStart(2, "0")}:59`;
   return `${days}, ${hrs}`;
 }
 
@@ -164,15 +168,14 @@ function dataNote(): string {
   if (!live.config || state.place === "world") return "";
   const c = city();
   const s = snaps[c.id];
-  if (s === undefined) return `<p class="data-note">Loading live data for ${c.name}…</p>`;
-  if (s === null) return `<p class="data-note">No live snapshot for ${c.name} yet. Showing preview data.</p>`;
+  const name = cname(c.id);
+  if (s === undefined) return `<p class="data-note">${t("note.loading", { city: name })}</p>`;
+  if (s === null) return `<p class="data-note">${t("note.none", { city: name })}</p>`;
   if (s.status === "collecting")
-    return `<p class="data-note" data-status="collecting"><strong>${c.name} is collecting.</strong> ${s.needed.toLocaleString("en")} more shares until its live map opens. Until then you're seeing preview data.</p>`;
-  const t = new Date(s.generated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const custom = state.preset === "now"
-    ? " “Right now” is shown for the whole city only, so hexes don't change during the day."
-    : liveWindowKey() ? "" : " Custom hours are shown for the whole city only; the hex map shows all times.";
-  return `<p class="data-note" data-status="unlocked"><strong>Live data</strong> · snapshot from ${t}, published with a 5–10 min delay.${custom}</p>`;
+    return `<p class="data-note" data-status="collecting">${t("note.collecting", { city: name, n: fmtN(s.needed) })}</p>`;
+  const tm = timeOf(Date.parse(s.generated_at));
+  const custom = state.preset === "now" ? " " + t("note.now") : liveWindowKey() ? "" : " " + t("note.custom");
+  return `<p class="data-note" data-status="unlocked">${t("note.live", { t: tm })}${custom}</p>`;
 }
 
 function recompute() {
@@ -213,18 +216,18 @@ function renderMapData() {
 function renderLegend() {
   const el = $("#legend");
   if (state.place === "world") {
-    el.innerHTML = `<strong>World</strong><div class="bar" style="background:${gradient()}"></div><div class="ends"><span>Lower</span><span>Neutral</span><span>Happier</span></div><div class="muted" style="margin-top:6px">One dot per city with ≥ ${CITY_UNLOCK} shares. Size = shares.</div>`;
+    el.innerHTML = `<strong>${t("legend.world")}</strong><div class="bar" style="background:${gradient()}"></div><div class="ends"><span>${t("legend.lower")}</span><span>${t("legend.neutral")}</span><span>${t("legend.happier")}</span></div><div class="muted" style="margin-top:6px">${t("legend.worldNote", { n: CITY_UNLOCK })}</div>`;
     return;
   }
   const top = state.mode < 0
-    ? `<strong>Happiness index</strong><div class="bar" style="background:${gradient()}"></div><div class="ends"><span>Low</span><span>Neutral</span><span>High</span></div>`
-    : `<strong>Share of ${MOODS[state.mode].emoji} ${MOODS[state.mode].name}</strong><div class="bar" style="background:linear-gradient(90deg,#f3eee4,${MOODS[state.mode].color})"></div><div class="ends"><span>Fewer</span><span>More</span></div>`;
+    ? `<strong>${t("legend.index")}</strong><div class="bar" style="background:${gradient()}"></div><div class="ends"><span>${t("legend.low")}</span><span>${t("legend.neutral")}</span><span>${t("legend.high")}</span></div>`
+    : `<strong>${t("legend.shareOf", { mood: `${MOODS[state.mode].emoji} ${moodName(state.mode)}` })}</strong><div class="bar" style="background:linear-gradient(90deg,#f3eee4,${MOODS[state.mode].color})"></div><div class="ends"><span>${t("legend.fewer")}</span><span>${t("legend.more")}</span></div>`;
   const open = matchMedia("(min-width: 901px)").matches ? " open" : "";
   el.innerHTML = `${top}
-    <details${open}><summary>What the patterns mean</summary>
-    <div class="key"><span class="sw" style="background:${happinessColor(0.7)}"></span>Hex with ≥ ${state.k} shares</div>
-    <div class="key"><span class="sw hatch"></span>Merged into a wider area (hex had &lt; ${state.k})</div>
-    <div class="key"><span class="sw hatch-grey"></span>Not enough shares yet, no number shown</div></details>`;
+    <details${open}><summary>${t("legend.what")}</summary>
+    <div class="key"><span class="sw" aria-hidden="true" style="background:${happinessColor(0.7)}"></span>${t("legend.cell", { k: state.k })}</div>
+    <div class="key"><span class="sw hatch" aria-hidden="true"></span>${t("legend.merged", { k: state.k }).replace("<", "&lt;")}</div>
+    <div class="key"><span class="sw hatch-grey" aria-hidden="true"></span>${t("legend.empty")}</div></details>`;
 }
 function gradient() {
   const stops = [-0.6, 0, 0.3, 0.65, 1.0].map((v, i) => `${happinessColor(v)} ${i * 25}%`);
@@ -233,8 +236,8 @@ function gradient() {
 
 function bars(s: Summary): string {
   const order = s.shares.map((v, i) => ({ v, i })).sort((a, b) => b.v - a.v);
-  return `<ul class="bars" aria-label="Mood shares">${order
-    .map(({ v, i }) => `<li><span>${MOODS[i].emoji} ${MOODS[i].name}</span><span class="track" aria-hidden="true"><span class="fill" style="display:block;width:${(v * 100).toFixed(1)}%;background:${MOODS[i].color}"></span></span><span class="pct">${Math.round(v * 100)}%</span></li>`)
+  return `<ul class="bars" aria-label="${t("bars.aria")}">${order
+    .map(({ v, i }) => `<li><span>${MOODS[i].emoji} ${moodName(i)}</span><span class="track" aria-hidden="true"><span class="fill" style="display:block;width:${(v * 100).toFixed(1)}%;background:${MOODS[i].color}"></span></span><span class="pct">${Math.round(v * 100)} %</span></li>`)
     .join("")}</ul>`;
 }
 
@@ -244,9 +247,9 @@ function renderMapTab() {
     const all = worldCities().sort((a, b) => b.mean - a.mean);
     const shown = all.filter((w) => w.n >= CITY_UNLOCK);
     const waiting = all.filter((w) => w.n < CITY_UNLOCK);
-    el.innerHTML = `<h3>World view</h3><p class="muted small">Seeded demo cities. A city gets a dot once it passes ${CITY_UNLOCK} shares; before that it only shows progress.</p>
-      <ol class="rank">${shown.map((w) => `<li><button type="button" data-fly="${w.lng},${w.lat}"><span>${w.name}<small>${w.n.toLocaleString("en")} shares this week</small></span><span class="score">${happinessIndex(w.mean)}</span></button></li>`).join("")}</ol>
-      ${waiting.map((w) => `<div class="empty" style="margin-bottom:6px">${w.name}: collecting, ${CITY_UNLOCK - w.n} more shares to unlock.</div>`).join("")}`;
+    el.innerHTML = `<h3>${t("world.title")}</h3><p class="muted small">${t("world.note", { n: CITY_UNLOCK })}</p>
+      <ol class="rank">${shown.map((w) => `<li><button type="button" data-fly="${w.lng},${w.lat}"><span>${w.name}<small>${t("world.week", { n: fmtN(w.n) })}</small></span><span class="score">${happinessIndex(w.mean)}</span></button></li>`).join("")}</ol>
+      ${waiting.map((w) => `<div class="empty" style="margin-bottom:6px">${t("world.collecting", { city: w.name, n: CITY_UNLOCK - w.n })}</div>`).join("")}`;
     el.querySelectorAll<HTMLButtonElement>("[data-fly]").forEach((b) => b.addEventListener("click", () => {
       const [lng, lat] = b.dataset.fly!.split(",").map(Number);
       move({ center: [lng, lat], zoom: 5 });
@@ -258,19 +261,19 @@ function renderMapTab() {
   const m = MOODS[s.dominant];
   const { ti, ui } = tvuIndex(c);
   el.innerHTML = `${dataNote()}
-    <p class="eyebrow">${c.name} · ${windowLabel()}</p>
-    <p class="headline">Mostly ${m.name.toLowerCase()} ${m.emoji}</p>
+    <p class="eyebrow">${cname(c.id)} · ${windowLabel()}</p>
+    <p class="headline">${t("mostly", { mood: mlow(s.dominant) })} <span aria-hidden="true">${m.emoji}</span></p>
     <div class="stat-row">
-      <div class="stat"><b>${happinessIndex(s.mean)}</b><span>Happiness index (0–100)</span></div>
-      <div class="stat"><b>${s.n.toLocaleString("en")}</b><span>Shares, last 4 weeks</span></div>
-      <div class="stat"><b>${ti ?? "–"}<small style="font-size:14px"> vs ${ui ?? "–"}</small></b><span>Today vs usual ${WEEKDAYS[nowDH().d]}</span></div>
+      <div class="stat"><b>${happinessIndex(s.mean)}</b><span>${t("stat.index")}</span></div>
+      <div class="stat"><b>${fmtN(s.n)}</b><span>${t("stat.shares")}</span></div>
+      <div class="stat"><b>${ti ?? "–"}<small style="font-size:14px"> ${t("vs")} ${ui ?? "–"}</small></b><span>${t("stat.tvu", { day: weekday(nowDH().d) })}</span></div>
     </div>
-    <h3>Colour the map by</h3>
-    <div class="seg" role="group" aria-label="Colour the map by">
-      <button type="button" data-mode="-1" aria-pressed="${state.mode < 0}">Happiness</button>
-      ${MOODS.map((mo, i) => `<button type="button" data-mode="${i}" aria-pressed="${state.mode === i}" title="${mo.note}">${mo.emoji} ${mo.name}</button>`).join("")}
+    <h3 id="colour-by">${t("colourBy")}</h3>
+    <div class="seg" role="group" aria-labelledby="colour-by">
+      <button type="button" data-mode="-1" aria-pressed="${state.mode < 0}">${t("happiness")}</button>
+      ${MOODS.map((mo, i) => `<button type="button" data-mode="${i}" aria-pressed="${state.mode === i}" title="${moodNote(i)}"><span aria-hidden="true">${mo.emoji}</span> ${moodName(i)}</button>`).join("")}
     </div>
-    <h3>All ten moods</h3>
+    <h3>${t("allTen")}</h3>
     ${bars(s)}
     <p class="note">${publishedStats()}</p>`;
   el.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => b.addEventListener("click", () => {
@@ -283,12 +286,12 @@ function renderMapTab() {
 function publishedStats(): string {
   const n = { cell: 0, r7: 0, r6: 0, hidden: 0 } as Record<string, number>;
   state.published.forEach((p) => n[p.level]++);
-  return `<strong>k = ${state.k}:</strong> ${n.cell} hexes shown on their own, ${n.r7 + n.r6} thin hexes merged into wider areas (H3 res 7 / 6), ${n.hidden} still waiting. Mood + place type and reasons are only ever shown for the whole city.`;
+  return t("stats", { k: state.k, cells: n.cell, merged: n.r7 + n.r6, hidden: n.hidden });
 }
 
 function renderHappyTab() {
   const el = $("#view-happy");
-  if (state.place === "world") { el.innerHTML = `<div class="empty">Pick Munich or Starnberg to see its happy places.</div>`; return; }
+  if (state.place === "world") { el.innerHTML = `<div class="empty">${t("happy.pickCity")}</div>`; return; }
   const c = city();
   const s = state.summary!;
   const snap = liveSnap();
@@ -300,22 +303,22 @@ function renderHappyTab() {
     ? win.happy_places.map((p) => ({ place: PLACE_IDS.indexOf(p.place as (typeof PLACE_IDS)[number]), n: null as number | null, mean: p.score, score: p.score, dominant: p.dominant }))
     : happyPlaceTypes(c, state.filter, state.k, s.mean, 5);
   el.innerHTML = `
-    <h3>Happiest areas</h3>
-    <p class="muted small">Hexes with ≥ ${state.k} shares, smoothed so tiny samples can't win. ${windowLabel()}.</p>
-    ${areas.length ? `<ol class="rank">${areas.map((a) => `<li><button type="button" data-cell="${a.id}"><span>Around ${a.area}<small>mostly ${MOODS[a.dominant].emoji} ${MOODS[a.dominant].name.toLowerCase()} · ${a.n.toLocaleString("en")} shares</small></span><span class="score" aria-label="happiness index">${happinessIndex(a.score)}</span></button></li>`).join("")}</ol>`
-      : `<div class="empty">Not enough shares in this window to rank areas yet. Try a wider time range.</div>`}
-    <h3>Happiest place types</h3>
-    <p class="muted small">City-wide only: mood + place type is never shown per hex.</p>
-    ${places.length ? `<ol class="rank">${places.map((p) => `<li><div class="row"><span>${PLACE_ICONS[p.place]} ${PLACE_TYPES[p.place]}<small>mostly ${MOODS[p.dominant].name.toLowerCase()}${p.n == null ? "" : ` · ${p.n.toLocaleString("en")} shares`}</small></span><span class="score">${happinessIndex(p.score)}</span></div></li>`).join("")}</ol>`
-      : `<div class="empty">Not enough place-type shares in this window yet.</div>`}
-    <p class="note">We only rank the happy end. There is no public "saddest places" list, by design, so no neighbourhood gets shamed.</p>`;
+    <h3>${t("happy.areas")}</h3>
+    <p class="muted small">${t("happy.areasNote", { k: state.k, window: windowLabel() })}</p>
+    ${areas.length ? `<ol class="rank">${areas.map((a) => `<li><button type="button" data-cell="${a.id}"><span>${t("around", { area: a.area })}<small>${t("mostlyLower", { mood: `${MOODS[a.dominant].emoji} ${mlow(a.dominant)}` })} · ${t("nShares", { n: fmtN(a.n) })}</small></span><span class="score"><span class="sr-only">${t("indexAria")} </span>${happinessIndex(a.score)}</span></button></li>`).join("")}</ol>`
+      : `<div class="empty">${t("happy.noAreas")}</div>`}
+    <h3>${t("happy.places")}</h3>
+    <p class="muted small">${t("happy.placesNote")}</p>
+    ${places.length ? `<ol class="rank">${places.map((p) => `<li><div class="row"><span><span aria-hidden="true">${PLACE_ICONS[p.place]}</span> ${placeName(p.place)}<small>${t("mostlyLower", { mood: mlow(p.dominant) })}${p.n == null ? "" : ` · ${t("nShares", { n: fmtN(p.n) })}`}</small></span><span class="score"><span class="sr-only">${t("indexAria")} </span>${happinessIndex(p.score)}</span></div></li>`).join("")}</ol>`
+      : `<div class="empty">${t("happy.noPlaces")}</div>`}
+    <p class="note">${t("happy.note")}</p>`;
   el.querySelectorAll<HTMLButtonElement>("[data-cell]").forEach((b) => b.addEventListener("click", () => focusCell(b.dataset.cell!)));
 }
 
 function renderListTab() {
   const el = $("#view-list");
   if (state.place === "world") {
-    el.innerHTML = `<table class="list"><caption class="muted small" style="text-align:left">World cities (seeded)</caption><thead><tr><th>City</th><th class="num">Shares</th><th class="num">Index</th></tr></thead><tbody>${worldCities().map((w) => `<tr><td>${w.name}</td><td class="num">${w.n >= CITY_UNLOCK ? w.n.toLocaleString("en") : "collecting"}</td><td class="num">${w.n >= CITY_UNLOCK ? happinessIndex(w.mean) : "–"}</td></tr>`).join("")}</tbody></table>`;
+    el.innerHTML = `<table class="list"><caption class="muted small" style="text-align:left">${t("list.worldCaption")}</caption><thead><tr><th scope="col">${t("th.city")}</th><th scope="col" class="num">${t("th.shares")}</th><th scope="col" class="num">${t("th.index")}</th></tr></thead><tbody>${worldCities().map((w) => `<tr><td>${w.name}</td><td class="num">${w.n >= CITY_UNLOCK ? fmtN(w.n) : t("collecting")}</td><td class="num">${w.n >= CITY_UNLOCK ? happinessIndex(w.mean) : "–"}</td></tr>`).join("")}</tbody></table>`;
     return;
   }
   // group published hexes by neighbourhood; roll-up groups listed once
@@ -329,26 +332,26 @@ function renderListTab() {
         r.s = summarize(r.s.shares.map((v, i) => v * r.s.n + p.summary!.shares[i] * p.summary!.n));
       }
       r.hexes++;
-    } else rows.set(key, { label: p.level === "cell" ? p.area : `Wider area near ${p.area}`, level: p.level, s: p.summary, hexes: 1 });
+    } else rows.set(key, { label: p.level === "cell" ? p.area : t("wider", { area: p.area }), level: p.level, s: p.summary, hexes: 1 });
   }
-  const list = [...rows.values()].sort((a, b) => a.label.localeCompare(b.label));
+  const list = [...rows.values()].sort((a, b) => a.label.localeCompare(b.label, getLang()));
   const hidden = state.published.filter((p) => p.level === "hidden").length;
-  el.innerHTML = `<table class="list"><caption class="muted small" style="text-align:left;padding-bottom:6px">Same data as the map, as text. ${windowLabel()}.</caption>
-    <thead><tr><th scope="col">Area</th><th scope="col">Mostly</th><th scope="col" class="num">Shares</th><th scope="col" class="num">Index</th></tr></thead>
-    <tbody>${list.map((r) => `<tr><td>${r.label}${r.level !== "cell" ? ` <span class="muted">(res ${r.level === "r7" ? 7 : 6})</span>` : ""}</td><td>${MOODS[r.s.dominant].emoji} ${MOODS[r.s.dominant].name}</td><td class="num">${Math.round(r.s.n).toLocaleString("en")}</td><td class="num">${happinessIndex(r.s.mean)}</td></tr>`).join("")}</tbody></table>
-    <p class="muted small">${hidden} hexes have too few shares to show, even merged. They still count towards the city total.</p>`;
+  el.innerHTML = `<table class="list"><caption class="muted small" style="text-align:left;padding-bottom:6px">${t("list.caption", { window: windowLabel() })}</caption>
+    <thead><tr><th scope="col">${t("th.area")}</th><th scope="col">${t("th.mostly")}</th><th scope="col" class="num">${t("th.shares")}</th><th scope="col" class="num">${t("th.index")}</th></tr></thead>
+    <tbody>${list.map((r) => `<tr><th scope="row">${r.label}${r.level !== "cell" ? ` <span class="muted">(res ${r.level === "r7" ? 7 : 6})</span>` : ""}</th><td><span aria-hidden="true">${MOODS[r.s.dominant].emoji}</span> ${moodName(r.s.dominant)}</td><td class="num">${fmtN(r.s.n)}</td><td class="num">${happinessIndex(r.s.mean)}</td></tr>`).join("")}</tbody></table>
+    <p class="muted small">${t("list.hidden", { n: hidden })}</p>`;
 }
 
 async function renderOffline() {
   const box = document.getElementById("offline-box");
   if (!box) return;
   const st = await offlineStatus();
-  if (st === "unsupported") { box.innerHTML = `<p class="muted small">This browser can't keep the app offline.</p>`; return; }
+  if (st === "unsupported") { box.innerHTML = `<p class="muted small">${t("offline.unsupported")}</p>`; return; }
   box.innerHTML = st === "on"
-    ? `<p class="small">On. This browser keeps the app files and the last city snapshot in its cache, so the page opens without a connection. Map tiles and your shares are never cached. No ID is stored.</p>
-       <button type="button" class="btn" id="offline-off">Turn off and delete the cache</button>`
-    : `<p class="small">Keep the app and the last snapshot in this browser's cache so it opens without a connection. Nothing about you is stored; it's off until you turn it on (installed apps turn it on automatically).</p>
-       <button type="button" class="btn" id="offline-on">Save for offline use</button>`;
+    ? `<p class="small">${t("offline.onText")}</p>
+       <button type="button" class="btn" id="offline-off">${t("offline.offBtn")}</button>`
+    : `<p class="small">${t("offline.offText")}</p>
+       <button type="button" class="btn" id="offline-on">${t("offline.onBtn")}</button>`;
   box.querySelector("#offline-on")?.addEventListener("click", async (e) => {
     (e.currentTarget as HTMLButtonElement).disabled = true;
     try { await enableOffline(); document.body.dataset.offline = "on"; } catch { /* stays off */ }
@@ -364,23 +367,23 @@ async function renderOffline() {
 function renderPrivacyTab() {
   const el = $("#view-privacy");
   el.innerHTML = `<div class="privacy">
-    <h3>What we keep</h3>
+    <h3>${t("privacy.keep")}</h3>
     <ul>
-      <li>Counters only: a tap becomes +1 on a number keyed by city, hex, hour, mood and place type. No row is a person.</li>
-      <li>No account, no cookie, no localStorage ID. Unless you turn on offline mode below, this page stores nothing on your device.</li>
-      <li>Location is optional and turned into an H3 res-8 hex (~0.74 km²) on your device. Coordinates never leave it.</li>
-      <li>A hex shows numbers only with ≥ k shares; thinner hexes merge into wider areas (res 7, then res 6) or stay blank.</li>
-      <li>The public map updates from snapshots every 5–15 minutes, so no one can watch one tap change one hex.</li>
-      <li>Map tiles, fonts and scripts are self-hosted. This page makes no third-party requests.</li>
+      <li>${t("privacy.p1")}</li>
+      <li>${t("privacy.p2")}</li>
+      <li>${t("privacy.p3")}</li>
+      <li>${t("privacy.p4")}</li>
+      <li>${t("privacy.p5")}</li>
+      <li>${t(live.config ? "privacy.p6live" : "privacy.p6")}</li>
     </ul>
-    <h3>Offline mode</h3>
-    <div id="offline-box" class="offline-box"><p class="muted small">Checking…</p></div>
-    <h3>Try the threshold</h3>
-    <label for="k-range">k = <output id="k-out">${state.k}</output> (default ${DEFAULT_K})</label>
+    <h3>${t("privacy.offline")}</h3>
+    <div id="offline-box" class="offline-box"><p class="muted small">${t("privacy.checking")}</p></div>
+    <h3>${t("privacy.tryK")}</h3>
+    <label for="k-range">k = <output id="k-out">${state.k}</output> ${t("privacy.default", { k: DEFAULT_K })}</label>
     <input type="range" id="k-range" min="3" max="40" value="${state.k}" style="width:100%">
-    <h3>What the server would receive</h3>
-    <pre class="payload" aria-label="Last submission payload">${state.lastPayload ? JSON.stringify(state.lastPayload, null, 2) : "Share a mood to see the exact payload.\nThere are no coordinates in it, ever."}</pre>
-    <p class="note">Prototype with fake, seeded data. Nothing you tap here leaves your browser. Not legal advice: the limiter, Turnstile and Cloudflare transfers need a lawyer's review before launch.</p>
+    <h3>${t("privacy.server")}</h3>
+    <pre class="payload" tabindex="0" aria-label="${t("privacy.payloadAria")}">${state.lastPayload ? JSON.stringify(state.lastPayload, null, 2) : t("privacy.payloadEmpty")}</pre>
+    <p class="note">${t(live.config ? "privacy.noteLive" : "privacy.note")}</p>
   </div>`;
   void renderOffline();
   const r = el.querySelector<HTMLInputElement>("#k-range")!;
@@ -422,16 +425,16 @@ function renderPulse() {
   const el = $("#pulse-text");
   if (state.place === "world") {
     const wc = worldCities().filter((w) => w.n >= CITY_UNLOCK);
-    el.innerHTML = `<strong>Live</strong> · ${wc.length} cities with enough shares · snapshot refreshed ${1 + (pulseTick % 9)} min ago`;
+    el.innerHTML = `<strong>${t("live")}</strong> · ${t("pulse.world", { n: wc.length, m: 1 + (pulseTick % 9) })}`;
     return;
   }
   const c = city();
   const snap = liveSnap();
   if (snap) {
-    const t = new Date(snap.generated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    if (!snap.live) { el.innerHTML = `<strong>Live</strong> · past hour in ${c.name}: fewer than ${snap.k} shares, so nothing to show yet · snapshot ${t}`; return; }
+    const tm = timeOf(Date.parse(snap.generated_at));
+    if (!snap.live) { el.innerHTML = `<strong>${t("live")}</strong> · ${t("pulse.snapNone", { city: cname(c.id), k: snap.k, t: tm })}`; return; }
     const mo = MOODS[snap.live.dominant];
-    el.innerHTML = `<strong>Live</strong> · past hour in ${c.name}: <strong>${snap.live.n.toLocaleString("en")}</strong> shares, mostly ${mo.emoji} ${mo.name.toLowerCase()} · snapshot ${t}`;
+    el.innerHTML = `<strong>${t("live")}</strong> · ${t("pulse.snap", { city: cname(c.id), n: fmtN(snap.live.n), mood: `${mo.emoji} ${mlow(snap.live.dominant)}`, t: tm })}`;
     return;
   }
   const { d, h } = nowDH();
@@ -440,11 +443,11 @@ function renderPulse() {
   const wob = last.map((v, i) => Math.max(0, Math.round((v / 4) * (1 + 0.15 * Math.sin(pulseTick * 0.9 + i)))));
   const s = summarize(wob);
   if (s.n < state.k) {
-    el.innerHTML = `<strong>${live.config ? "Preview data" : "Live"}</strong> · last 60 min in ${c.name}: fewer than ${state.k} shares, so nothing to show yet`;
+    el.innerHTML = `<strong>${t(live.config ? "previewData" : "live")}</strong> · ${t("pulse.seedNone", { city: cname(c.id), k: state.k })}`;
     return;
   }
   const mo = MOODS[s.dominant];
-  el.innerHTML = `<strong>${live.config ? "Preview data" : "Live"}</strong> · last 60 min in ${c.name}: <strong>${s.n.toLocaleString("en")}</strong> shares, mostly ${mo.emoji} ${mo.name.toLowerCase()} · snapshot refreshed ${1 + (pulseTick % 9)} min ago`;
+  el.innerHTML = `<strong>${t(live.config ? "previewData" : "live")}</strong> · ${t("pulse.seed", { city: cname(c.id), n: fmtN(s.n), mood: `${mo.emoji} ${mlow(s.dominant)}`, m: 1 + (pulseTick % 9) })}`;
 }
 
 // ---------- map interactions ----------
@@ -462,10 +465,10 @@ function setFocus(id: string | null) {
 }
 
 function popupHtml(p: PublishedCell): string {
-  if (!p.summary) return `<h4>Around ${p.area}</h4><p>Not enough shares here yet. Numbers appear once ${state.k} people have shared; until then it only counts towards ${city().name}.</p>`;
+  if (!p.summary) return `<h4>${t("around", { area: p.area })}</h4><p>${t("popup.empty", { k: state.k, city: cname(city().id) })}</p>`;
   const m = MOODS[p.summary.dominant];
-  const head = p.level === "cell" ? `<h4>Around ${p.area}</h4>` : `<h4>Wider area near ${p.area}</h4><p class="muted">This hex had fewer than ${state.k} shares, so it shows the merged H3 res-${p.level === "r7" ? 7 : 6} area.</p>`;
-  return `${head}<p>Mostly <strong>${m.emoji} ${m.name.toLowerCase()}</strong> · index <strong>${happinessIndex(p.summary.mean)}</strong><br>${p.summary.n.toLocaleString("en")} shares · ${windowLabel()}</p>`;
+  const head = p.level === "cell" ? `<h4>${t("around", { area: p.area })}</h4>` : `<h4>${t("wider", { area: p.area })}</h4><p class="muted">${t("popup.merged", { k: state.k, res: p.level === "r7" ? 7 : 6 })}</p>`;
+  return `${head}<p>${t("popup.body", { mood: `${m.emoji} ${mlow(p.summary.dominant)}`, i: happinessIndex(p.summary.mean), n: fmtN(p.summary.n), window: windowLabel() })}</p>`;
 }
 
 function focusCell(id: string) {
@@ -511,7 +514,7 @@ function initWhen() {
   const opts = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`).join("");
   $("#hour-from").innerHTML = opts;
   $("#hour-to").innerHTML = opts.replace(/:00</g, ":59<");
-  $("#days").innerHTML = WEEKDAYS.map((d, i) => `<button type="button" data-day="${i}" aria-pressed="true">${d}</button>`).join("");
+  $("#days").innerHTML = WEEKDAYS.map((_, i) => `<button type="button" data-day="${i}" aria-pressed="true">${weekday(i)}</button>`).join("");
   document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((b) => b.addEventListener("click", () => setPreset(b.dataset.preset!)));
   $("#hour-from").addEventListener("change", (e) => { state.filter.from = Number((e.target as HTMLSelectElement).value); state.preset = ""; renderAll(); });
   $("#hour-to").addEventListener("change", (e) => { state.filter.to = Number((e.target as HTMLSelectElement).value); state.preset = ""; renderAll(); });
@@ -559,11 +562,12 @@ function chip(label: string, attrs: string, pressed: boolean) {
 }
 
 function renderPicker() {
-  $("#city-chips").innerHTML = (["munich", "starnberg"] as const).map((c) => chip(cities[c].name, `data-pcity="${c}"`, pick.city === c)).join("");
+  $("#city-chips").innerHTML = (["munich", "starnberg"] as const).map((c) => chip(cname(c), `data-pcity="${c}"`, pick.city === c)).join("");
   $("#mood-grid").setAttribute("role", "radiogroup");
-  $("#mood-grid").innerHTML = MOODS.map((m, i) => `<button type="button" class="mood" role="radio" data-pmood="${i}" aria-checked="${pick.mood === i}" tabindex="${pick.mood === i || (pick.mood < 0 && i === 0) ? 0 : -1}" style="--c:${m.color}" aria-label="${m.name}: ${m.note}"><span class="e" aria-hidden="true">${m.emoji}</span><span class="n">${m.name}</span></button>`).join("");
-  $("#place-chips").innerHTML = PLACE_TYPES.map((p, i) => chip(`${PLACE_ICONS[i]} ${p}`, `data-pplace="${i}"`, pick.place === i)).join("");
-  $("#reason-chips").innerHTML = REASONS.map((r, i) => chip(r, `data-preason="${i}"`, pick.reasons.includes(i))).join("");
+  $("#mood-grid").setAttribute("aria-labelledby", "mood-legend");
+  $("#mood-grid").innerHTML = MOODS.map((m, i) => `<button type="button" class="mood" role="radio" data-pmood="${i}" aria-checked="${pick.mood === i}" tabindex="${pick.mood === i || (pick.mood < 0 && i === 0) ? 0 : -1}" style="--c:${m.color}" aria-label="${moodName(i)}: ${moodNote(i)}"><span class="e" aria-hidden="true">${m.emoji}</span><span class="n">${moodName(i)}</span></button>`).join("");
+  $("#place-chips").innerHTML = PLACE_TYPES.map((_, i) => chip(`<span aria-hidden="true">${PLACE_ICONS[i]}</span> ${placeName(i)}`, `data-pplace="${i}"`, pick.place === i)).join("");
+  $("#reason-chips").innerHTML = REASONS.map((_, i) => chip(reasonName(i), `data-preason="${i}"`, pick.reasons.includes(i))).join("");
   ($("#mood-next") as HTMLButtonElement).disabled = pick.mood < 0;
 }
 
@@ -598,13 +602,13 @@ async function prepareLiveSubmit() {
   live.cooldownUntil = await cooldownFor(pick.city);
   if (live.cooldownUntil && live.cooldownUntil > Date.now()) {
     btn.disabled = true;
-    note.textContent = `You've already shared for ${cities[pick.city].name}. You can share again at ${timeLabel(live.cooldownUntil)}.`;
+    note.textContent = t("pick.cooldown", { city: cname(pick.city), t: timeOf(live.cooldownUntil) });
     return;
   }
   btn.disabled = false;
-  note.textContent = "A quick, privacy-friendly bot check runs before sending.";
+  note.textContent = t("pick.botcheck");
   live.turnstile ??= new TurnstileField($("#turnstile-box"), live.config.turnstile_site_key);
-  try { await live.turnstile.mount(); } catch { note.textContent = "The bot check could not load. Please try again."; }
+  try { await live.turnstile.mount(); } catch { note.textContent = t("pick.botfail"); }
 }
 
 function initPicker() {
@@ -612,17 +616,17 @@ function initPicker() {
   $("#open-picker").addEventListener("click", openPicker);
   $("#open-picker-fab").addEventListener("click", openPicker);
   dlg.addEventListener("click", (e) => {
-    const t = (e.target as HTMLElement).closest("button") as HTMLButtonElement | null;
+    const el = (e.target as HTMLElement).closest("button") as HTMLButtonElement | null;
     if (e.target === dlg) { dlg.close(); return; }
-    if (!t) return;
-    if (t.hasAttribute("data-close")) dlg.close();
-    else if (t.hasAttribute("data-next")) { showStep(currentStep + 1); if (currentStep === 3) void prepareLiveSubmit(); }
-    else if (t.hasAttribute("data-back")) showStep(currentStep - 1);
-    else if (t.dataset.pcity) { pick.city = t.dataset.pcity as "munich"; pick.cell = null; $("#area-status").textContent = "Area cleared. Counted at city level unless you share your area."; renderPicker(); t.focus(); }
-    else if (t.dataset.pmood) { pick.mood = Number(t.dataset.pmood); renderPicker(); (document.querySelector(`[data-pmood="${pick.mood}"]`) as HTMLElement).focus(); }
-    else if (t.dataset.pplace) { const i = Number(t.dataset.pplace); pick.place = pick.place === i ? -1 : i; renderPicker(); (document.querySelector(`[data-pplace="${i}"]`) as HTMLElement).focus(); }
-    else if (t.dataset.preason) {
-      const i = Number(t.dataset.preason);
+    if (!el) return;
+    if (el.hasAttribute("data-close")) dlg.close();
+    else if (el.hasAttribute("data-next")) { showStep(currentStep + 1); if (currentStep === 3) void prepareLiveSubmit(); }
+    else if (el.hasAttribute("data-back")) showStep(currentStep - 1);
+    else if (el.dataset.pcity) { pick.city = el.dataset.pcity as "munich"; pick.cell = null; $("#area-status").textContent = t("pick.areaCleared"); renderPicker(); el.focus(); }
+    else if (el.dataset.pmood) { pick.mood = Number(el.dataset.pmood); renderPicker(); (document.querySelector(`[data-pmood="${pick.mood}"]`) as HTMLElement).focus(); }
+    else if (el.dataset.pplace) { const i = Number(el.dataset.pplace); pick.place = pick.place === i ? -1 : i; renderPicker(); (document.querySelector(`[data-pplace="${i}"]`) as HTMLElement).focus(); }
+    else if (el.dataset.preason) {
+      const i = Number(el.dataset.preason);
       if (pick.reasons.includes(i)) pick.reasons = pick.reasons.filter((x) => x !== i);
       else pick.reasons = [...pick.reasons, i].slice(-2);
       renderPicker();
@@ -640,8 +644,8 @@ function initPicker() {
   });
   $("#use-area").addEventListener("click", () => {
     const st = $("#area-status");
-    if (!("geolocation" in navigator)) { st.textContent = "Location isn't available here. We'll count you at city level."; return; }
-    st.textContent = "Asking your browser…";
+    if (!("geolocation" in navigator)) { st.textContent = t("pick.noGeo"); return; }
+    st.textContent = t("pick.asking");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         // Converted on the device; the coordinates are dropped right here and never stored or sent.
@@ -652,10 +656,10 @@ function initPicker() {
           : cities[pick.city].cells.some((c) => c.id === cell);
         pick.cell = inCity ? cell : null;
         st.innerHTML = inCity
-          ? `Your area: hex <code>${cell}</code> (~0.74 km²). Coordinates discarded on this device.`
-          : `You seem to be outside ${cities[pick.city].name}'s seeded area, so this prototype counts you at city level. Coordinates discarded.`;
+          ? t("pick.yourArea", { cell })
+          : t("pick.outside", { city: cname(pick.city) });
       },
-      () => { st.textContent = "No problem: counted at city level only."; },
+      () => { st.textContent = t("pick.denied"); },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     );
   });
@@ -674,24 +678,24 @@ async function submitMood() {
     reasons: pick.reasons.map((r) => REASON_IDS[r]),
   };
   state.lastPayload = { ...payload, turnstile_token: "<checked by the Worker, not stored>" };
-  let liveLine = "Prototype: your tap was added instantly, only in this browser tab. The real app adds +1 to a counter and publishes it in the next snapshot (every 5–15 min).";
+  let liveLine = t("submit.proto");
   if (live.config) {
     const btn = $("#submit-mood") as HTMLButtonElement;
     const note = $("#live-note");
     btn.disabled = true;
-    note.textContent = "Sending…";
+    note.textContent = t("submit.sending");
     const token = await live.turnstile?.getToken();
-    if (!token) { note.textContent = "The bot check didn't finish. Please try again."; btn.disabled = false; return; }
+    if (!token) { note.textContent = t("submit.botNotDone"); btn.disabled = false; return; }
     const res = await postMood({ ...payload, turnstile_token: token });
     live.turnstile?.reset();
     if (res.kind === "rate_limited") {
-      note.textContent = res.nextAllowedAt ? `You've already shared recently. You can share again at ${timeLabel(res.nextAllowedAt)}.` : "You've already shared recently.";
+      note.textContent = res.nextAllowedAt ? t("submit.rateAt", { t: timeOf(res.nextAllowedAt) }) : t("submit.rate");
       return;
     }
-    if (res.kind === "error") { note.textContent = `Couldn't send (${res.error}). Please try again.`; btn.disabled = false; return; }
+    if (res.kind === "error") { note.textContent = t("submit.error", { e: res.error }); btn.disabled = false; return; }
     note.textContent = "";
     live.cooldownUntil = res.nextAllowedAt;
-    liveLine = `Counted on the server: +1 on an anonymous counter, nothing else. It appears on the public map after the next snapshot. You can share again at ${timeLabel(res.nextAllowedAt)}. (The map below still shows preview data.)`;
+    liveLine = t("submit.counted", { t: timeOf(res.nextAllowedAt) }) + (snaps[c.id]?.status === "unlocked" ? "" : " " + t("submit.previewNote", { city: cname(c.id) }));
   } else {
     state.local.push({ city: c.id, cell: pick.cell, mood: pick.mood, d, h });
   }
@@ -704,13 +708,13 @@ async function submitMood() {
   const { ti, ui } = tvuIndex(c);
   const snapReasons = liveSnap()?.reasons[MOODS[pick.mood].id];
   const reasons = snapReasons
-    ? snapReasons.slice(0, 2).map((r) => REASONS[REASON_IDS.indexOf(r.reason as (typeof REASON_IDS)[number])].toLowerCase())
-    : topReasons(c, pick.mood, state.k, 2).map((r) => REASONS[r.reason].toLowerCase());
+    ? snapReasons.slice(0, 2).map((r) => reasonName(REASON_IDS.indexOf(r.reason as (typeof REASON_IDS)[number])))
+    : topReasons(c, pick.mood, state.k, 2).map((r) => reasonName(r.reason));
   const m = MOODS[pick.mood];
   $("#reveal").innerHTML = `
-    <p class="eyebrow">Counted. Thank you.</p>
-    <p class="reveal-big">${same}% of people in ${c.name} feel ${m.name.toLowerCase()} ${m.emoji} around now, too.</p>
-    <p>${c.name} today: index <strong>${ti ?? "–"}</strong> vs <strong>${ui ?? "–"}</strong> on a usual ${WEEKDAYS[d]}.${reasons.length ? ` People who feel ${m.name.toLowerCase()} most often mention <strong>${reasons.join("</strong> and <strong>")}</strong>.` : ""}</p>
+    <p class="eyebrow">${t("reveal.thanks")}</p>
+    <p class="reveal-big">${t("reveal.same", { p: same, city: cname(c.id), mood: `${mlow(pick.mood)} ${m.emoji}` })}</p>
+    <p>${t("reveal.today", { city: cname(c.id), ti: ti ?? "–", ui: ui ?? "–", day: weekday(d) })}${reasons.length ? " " + t("reveal.reasons", { mood: mlow(pick.mood), list: reasons.join(`</strong> ${t("and")} <strong>`) }) : ""}</p>
     <p class="muted small" id="reveal-note">${liveLine}</p>`;
   showStep(4);
   if (pick.cell && map) {
@@ -724,7 +728,7 @@ let format: CardFormat = "x";
 async function renderCard() {
   const c = city();
   const s = liveSnap() ? state.summary! : citySummary(c, state.filter);
-  const input = { city: c.name, window: windowLabel(), summary: s, usualIndex: tvuIndex(c).ui ?? happinessIndex(s.mean), cells: state.published, colorOf };
+  const input = { city: cname(c.id), window: windowLabel(), summary: s, usualIndex: tvuIndex(c).ui ?? happinessIndex(s.mean), cells: state.published, colorOf, lang: getLang(), live: !!liveSnap() };
   const canvas = $("#card") as HTMLCanvasElement;
   await drawCard(canvas, format, input);
   ($("#card-alt") as HTMLTextAreaElement).value = cardAltText(input);
@@ -752,17 +756,47 @@ function initShare() {
     }
   });
   $("#copy-alt").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(($("#card-alt") as HTMLTextAreaElement).value); $("#copy-alt").textContent = "Copied"; } catch { ($("#card-alt") as HTMLTextAreaElement).select(); }
+    try { await navigator.clipboard.writeText(($("#card-alt") as HTMLTextAreaElement).value); $("#copy-alt").textContent = t("alt.copied"); } catch { ($("#card-alt") as HTMLTextAreaElement).select(); }
   });
+}
+
+// ---------- language ----------
+/** Static text in index.html carries data-i18n keys; this fills them in the current language. */
+function applyStatic() {
+  const l = getLang();
+  document.documentElement.lang = l;
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n as never)));
+  document.querySelectorAll<HTMLElement>("[data-i18n-aria]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nAria as never)));
+  document.querySelectorAll<HTMLElement>("[data-i18n-content]").forEach((el) => el.setAttribute("content", t(el.dataset.i18nContent as never)));
+  document.querySelectorAll<HTMLElement>("[data-i18n-city]").forEach((el) => (el.textContent = cname(el.dataset.i18nCity!)));
+  $("#lang-switch").setAttribute("lang", l === "en" ? "de" : "en");
+  document.title = t("meta.title");
+}
+/** Manual switch: no storage, only the URL changes (?lang=de), so a shared link keeps the language. */
+function switchLang(l: Lang) {
+  setLang(l);
+  const u = new URL(location.href);
+  u.searchParams.set("lang", l);
+  history.replaceState(null, "", u);
+  applyStatic();
+  document.querySelectorAll<HTMLButtonElement>("#days button").forEach((b, i) => (b.textContent = weekday(i)));
+  renderAll(false);
+  renderPicker();
+  if (($("#share") as HTMLDialogElement).open) void renderCard();
+  mapMod?.setMapLanguage(map, l);
+  $("#lang-switch").focus();
 }
 
 // ---------- boot ----------
 async function boot() {
   if (live.enabled) {
     live.config = await loadConfig();
-    $(".tag").textContent = live.config ? "Preview · live data where a city has enough shares" : "Prototype · fake data (live API unavailable)";
+    $(".tag").dataset.i18n = live.config ? "tag.live" : "tag.unavailable";
+    $(".tag").textContent = t(live.config ? "tag.live" : "tag.unavailable");
     document.body.dataset.live = live.config ? "on" : "unavailable";
   }
+  applyStatic();
+  $("#lang-switch").addEventListener("click", () => switchLang(getLang() === "en" ? "de" : "en"));
   initWhen();
   initTabs();
   initPicker();
@@ -784,12 +818,12 @@ async function loadMap() {
   try {
     mapMod = await import("./map");
   } catch {
-    $("#map").innerHTML = `<p class="map-fallback">The map couldn't load. The List tab has the same data as text.</p>`;
+    $("#map").innerHTML = `<p class="map-fallback">${t("map.fail")}</p>`;
     return;
   }
   const start = state.place === "world" ? { center: [12, 38] as [number, number], zoom: 1.7 } : { center: cities[state.place].center, zoom: cities[state.place].zoom };
   popup = new mapMod.Popup({ closeButton: true, maxWidth: "280px" });
-  const m = await mapMod.createMap($("#map"), start.center, start.zoom, reducedMotion);
+  const m = await mapMod.createMap($("#map"), start.center, start.zoom, reducedMotion, getLang());
   map = m;
   renderMapData();
   m.on("click", "hex-fill", (e: MapLayerMouseEvent) => {

@@ -10,7 +10,7 @@ setWorkerUrl(workerUrl);
 let protocolAdded = false;
 
 /** Basemap = two self-hosted PMTiles extracts (world z0-4, Munich/Starnberg z0-13). No third-party requests. */
-export function buildStyle(origin: string): StyleSpecification {
+export function buildStyle(origin: string, lang: "en" | "de" = "en"): StyleSpecification {
   const flavor = {
     ...namedFlavor("light"),
     background: "#ece6da",
@@ -24,7 +24,7 @@ export function buildStyle(origin: string): StyleSpecification {
     landcover: { grassland: "#e3e7d3", barren: "#efe8da", urban_area: "#ebe4d6", farmland: "#ebe8d6", glacier: "#f7f6f2", scrub: "#e3e6d2", forest: "#dbe3cc" },
   };
   const prefix = (src: string, p: string, extra: Partial<LayerSpecification>) =>
-    layers(src, flavor, { lang: "en" })
+    layers(src, flavor, { lang })
       .filter((l) => !(src === "region" && l.type === "background"))
       .map((l) => ({ ...l, id: p + l.id, ...extra }) as LayerSpecification);
   return {
@@ -67,7 +67,18 @@ export function hexFeature(id: string, props: Record<string, unknown>) {
   };
 }
 
-export function createMap(container: HTMLElement, center: [number, number], zoom: number, reducedMotion: boolean): Promise<MLMap> {
+/** Switch basemap labels (e.g. München / Munich) without rebuilding the style, so the hex layers stay. */
+export function setMapLanguage(map: MLMap | undefined, lang: "en" | "de") {
+  if (!map) return;
+  const style = buildStyle(location.origin, lang);
+  for (const l of style.layers) {
+    if (l.type !== "symbol" || !map.getLayer(l.id)) continue;
+    const tf = (l.layout as Record<string, unknown> | undefined)?.["text-field"];
+    if (tf !== undefined) map.setLayoutProperty(l.id, "text-field", tf as never);
+  }
+}
+
+export function createMap(container: HTMLElement, center: [number, number], zoom: number, reducedMotion: boolean, lang: "en" | "de" = "en"): Promise<MLMap> {
   if (!protocolAdded) {
     const protocol = new Protocol();
     addProtocol("pmtiles", protocol.tile);
@@ -75,7 +86,7 @@ export function createMap(container: HTMLElement, center: [number, number], zoom
   }
   const map = new MLMap({
     container,
-    style: buildStyle(location.origin),
+    style: buildStyle(location.origin, lang),
     center,
     zoom,
     minZoom: 1,

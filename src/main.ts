@@ -13,5 +13,5 @@ import("./app")
   .then((m) => m.start())
   .catch(() => {
     const el = document.getElementById("view-map");
-    if (el) el.innerHTML = `<p class="empty">Couldn't load the app. Check your connection and reload.</p>`;
+    if (el) el.innerHTML = `<p class="empty">${(navigator.language || "").startsWith("de") ? "Die App konnte nicht laden. Prüfe die Verbindung und lade neu." : "Couldn't load the app. Check your connection and reload."}</p>`;
   });
