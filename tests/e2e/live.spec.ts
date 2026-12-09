@@ -60,7 +60,7 @@ test("live snapshots: a city below the threshold falls back to preview data with
   expect(api.status()).toBe(200);
   expect(api.headers()["cache-control"]).toContain("max-age=60");
   const snap = await api.json();
-  expect(snap.schema).toBe(1);
+  expect(snap.schema).toBe(2);
   expect(snap.version).toMatch(/^\d{8}T\d{4}Z$/);
   if (snap.status === "collecting") {
     expect(snap.windows).toEqual({});

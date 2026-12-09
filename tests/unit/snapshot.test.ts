@@ -26,7 +26,7 @@ function rows(opts: { busy?: number; thin?: number; risk?: number } = {}): Count
       out.push({ cell: "", hour_local: hour, mood: "okay", place_type: "", risk: 0, n: 3 });
     }
   }
-  const today = hourLocal(NOW, "Europe/Berlin");
+  const today = hourLocal(NOW - 2 * 3_600_000, "Europe/Berlin"); // a completed hour earlier today
   for (const c of busy) out.push({ cell: c, hour_local: today, mood: "joyful", place_type: "", risk: 0, n: 3 });
   return out;
 }

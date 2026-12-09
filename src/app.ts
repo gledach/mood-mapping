@@ -297,7 +297,7 @@ function renderHappyTab() {
     ? win.happy_areas.map((a) => ({ ...a, mean: a.score }))
     : happyAreas(state.published, s.mean, 5);
   const places = win
-    ? win.happy_places.map((p) => ({ place: PLACE_IDS.indexOf(p.place as (typeof PLACE_IDS)[number]), n: p.n, mean: p.score, score: p.score, dominant: p.dominant }))
+    ? win.happy_places.map((p) => ({ place: PLACE_IDS.indexOf(p.place as (typeof PLACE_IDS)[number]), n: null as number | null, mean: p.score, score: p.score, dominant: p.dominant }))
     : happyPlaceTypes(c, state.filter, state.k, s.mean, 5);
   el.innerHTML = `
     <h3>Happiest areas</h3>
@@ -306,7 +306,7 @@ function renderHappyTab() {
       : `<div class="empty">Not enough shares in this window to rank areas yet. Try a wider time range.</div>`}
     <h3>Happiest place types</h3>
     <p class="muted small">City-wide only: mood + place type is never shown per hex.</p>
-    ${places.length ? `<ol class="rank">${places.map((p) => `<li><div class="row"><span>${PLACE_ICONS[p.place]} ${PLACE_TYPES[p.place]}<small>mostly ${MOODS[p.dominant].name.toLowerCase()} · ${p.n.toLocaleString("en")} shares</small></span><span class="score">${happinessIndex(p.score)}</span></div></li>`).join("")}</ol>`
+    ${places.length ? `<ol class="rank">${places.map((p) => `<li><div class="row"><span>${PLACE_ICONS[p.place]} ${PLACE_TYPES[p.place]}<small>mostly ${MOODS[p.dominant].name.toLowerCase()}${p.n == null ? "" : ` · ${p.n.toLocaleString("en")} shares`}</small></span><span class="score">${happinessIndex(p.score)}</span></div></li>`).join("")}</ol>`
       : `<div class="empty">Not enough place-type shares in this window yet.</div>`}
     <p class="note">We only rank the happy end. There is no public "saddest places" list, by design, so no neighbourhood gets shamed.</p>`;
   el.querySelectorAll<HTMLButtonElement>("[data-cell]").forEach((b) => b.addEventListener("click", () => focusCell(b.dataset.cell!)));

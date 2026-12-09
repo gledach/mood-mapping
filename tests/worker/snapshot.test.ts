@@ -66,7 +66,7 @@ describe("snapshot job and serving", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("max-age=60");
     const s = await res.json<Snapshot>();
-    expect(s.schema).toBe(1);
+    expect(s.schema).toBe(2);
     expect(s.status).toBe("unlocked");
     expect(s.windows.all!.cells.length).toBeGreaterThan(0);
     for (const c of s.windows.all!.cells) expect(c.n).toBeGreaterThanOrEqual(10);
