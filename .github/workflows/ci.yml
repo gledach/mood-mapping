@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck (app, worker, worker tests)
+        run: pnpm typecheck
+      - name: Unit tests (aggregation, k-anonymity, schema)
+        run: pnpm test:unit
+      - name: Basemap extracts (from the preview; git-ignored)
+        run: scripts/pull-tiles-from-preview.sh
+      - name: Build
+        run: pnpm build
+      - name: Worker integration tests (Miniflare via @cloudflare/vitest-plugin)
+        run: pnpm test:worker
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright smoke (desktop + mobile, local preview)
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results
+          retention-days: 7
+
+# Deploys stay manual for now (`pnpm deploy` from a trusted machine).
+# TODO(Alek): to deploy from CI, add a scoped CLOUDFLARE_API_TOKEN as a GitHub Actions secret and a deploy job.

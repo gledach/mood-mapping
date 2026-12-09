@@ -23,6 +23,33 @@ This is the **static prototype** with **fake, seeded data** for Munich and Starn
 - **Share cards**: 1200×630 (X / LinkedIn link), 1080×1080 (Instagram), 1080×1350 (portrait), PNG download + alt text.
 - **List view** for screen readers, keyboard-friendly tabs/radios/dialogs, `prefers-reduced-motion` respected, legend uses text and patterns.
 
+## Submissions API (MVP week 1)
+
+The preview runs the real submission path behind a flag: open **`/?live=1`**. Without the flag the page is the
+seeded-data prototype as before. The map still shows seeded data until the week-2 snapshot job exists.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/config` | Public Turnstile site key, cooldown, daily cap. No secrets. |
+| `GET /api/status?city=` | Is this browser in a cooldown? (re-checked on the server; nothing on the device) |
+| `POST /api/mood` | `{city, cell?, mood, place_type?, reasons?≤2, turnstile_token}` |
+
+Order of checks for `POST /api/mood`: same-origin → JSON only, ≤ 1 KB → **strict schema** (enum ids or an H3
+res-8 cell within the city radius; unknown fields such as `lat`, `lng` or `comment` are rejected) → **Turnstile
+Siteverify** (no `remoteip` sent) → **limiter** → **+1 on D1 counters** in one batch.
+
+- **Limiter** (`worker/limiter.ts`, Durable Objects, EU jurisdiction): `SaltKeeper` holds one random salt per UTC
+  day and deletes it at midnight; the Worker computes `HMAC(salt, IP + UA)`; 16 `Limiter` shards store only that key,
+  a scope, a counter and timestamps. Rules: 1 share per city per 3 h, 6 per day, 1 per hex per day (the hex is
+  stored as `HMAC(key, cell)`, never the cell id). Every row is deleted 24 h after creation (on access and by alarm).
+- **D1** `mood-mapping-preview` (EU jurisdiction), schema in `migrations/0001_counters.sql`: `cities`,
+  `mood_counts`, `reason_counts` (city level only), `snapshots`. Counters only; no row is a person.
+- **Turnstile**: the preview uses Cloudflare's public **test keys** (always pass). **TODO(Alek):** create the real
+  widget, put the site key in `wrangler.jsonc`, add the secret with `wrangler secret put TURNSTILE_SECRET_KEY`
+  (secure field, never in chat) and set `TURNSTILE_TEST_MODE` to `"false"`. With a real key the Worker also checks
+  hostname and action.
+- Turnstile is the only external request, made only in live mode at the submit step (`challenges.cloudflare.com`, allowed in the CSP).
+
 ## Privacy properties of the prototype
 
 - No cookies, no localStorage/sessionStorage (tested), nothing leaves the browser.
@@ -50,12 +77,13 @@ worker/index.ts    serves /tiles/*.pmtiles from R2 with Range; everything else f
 pnpm install
 scripts/fetch-tiles.sh        # needs the go-pmtiles CLI; writes public/tiles/*.pmtiles (git-ignored)
 pnpm dev                      # http://localhost:5173
-pnpm test                     # vitest: aggregation, k-anonymity, roll-up, shrinkage, happy places
+pnpm test                     # unit (aggregation, k-anonymity, schema) + Worker integration tests (Miniflare)
 pnpm build && pnpm test:e2e   # Playwright smoke at 1440×900 and 390×844 against vite preview
-BASE_URL=https://mood-mapping-preview.fizikaneri.workers.dev SHOTS_DIR=../mood-mapping-shots pnpm test:e2e
+BASE_URL=https://mood-mapping-preview.fizikaneri.workers.dev SHOTS_DIR=../mood-mapping-shots pnpm test:e2e   # incl. live API flow
 ```
 
-Deploy: `scripts/upload-tiles.sh` (once per basemap build), then `pnpm deploy` (needs `CLOUDFLARE_API_TOKEN` in the environment).
+Deploy: `scripts/upload-tiles.sh` (once per basemap build), then `pnpm deploy` (applies D1 migrations, then deploys; needs `CLOUDFLARE_API_TOKEN` in the environment).
+CI: `.github/workflows/ci.yml` runs typecheck, unit, Worker integration and Playwright tests on every push to `main`. Deploys stay manual.
 
 ## Deliberate differences from the concept (prototype only)
 
@@ -65,7 +93,8 @@ Deploy: `scripts/upload-tiles.sh` (once per basemap build), then `pnpm deploy` (
 - **Submissions appear instantly** (local to the tab) so the flow is demoable; the real app publishes snapshots every 5–15 min.
 - **Share-card sizes**: 1200×630, 1080×1080 and 1080×1350 (concept lists 1080×1350 and 1600×900).
 - **Map colour** uses the smoothed score, so thin hexes don't flash extreme colours.
-- No Turnstile, rate limiter, Worker API, D1 or snapshot cron yet (MVP weeks 1–2). No service worker yet (manifest only).
+- Snapshot cron, plausibility check and quarantine are MVP week 2. No service worker yet (manifest only).
+- D1 city ids are text slugs (`munich`) instead of the concept's integers.
 
 Not legal advice: the 24 h limiter, Turnstile and Cloudflare transfers need a lawyer's review before public launch.
 

@@ -7,7 +7,8 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "./style.css";
 import { latLngToCell, cellToLatLng } from "h3-js";
 import type { Map as MLMap, GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
-import { DEFAULT_K, M, MOODS, PLACE_ICONS, PLACE_TYPES, REASONS, RES, WEEKDAYS } from "./config";
+import { CITIES, DEFAULT_K, M, MOODS, PLACE_ICONS, PLACE_IDS, PLACE_TYPES, REASON_IDS, REASONS, RES, WEEKDAYS } from "./config";
+import { greatCircleDistance, UNITS } from "h3-js";
 import { getCities, worldCities, idx, type CityData } from "./data";
 import {
   ALL_TIME, citySummary, shrinkScore, happinessColor, happinessIndex, happyAreas, happyPlaceTypes, hoursOf, mix, publish, summarize, sumMoods, topReasons,
@@ -15,6 +16,7 @@ import {
 } from "./aggregate";
 import { createMap, hexFeature, Popup } from "./map";
 import { cardAltText, drawCard, type CardFormat } from "./share";
+import { liveFlag, loadConfig, cooldownFor, submitMood as postMood, TurnstileField, timeLabel, type ApiConfig } from "./live";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,6 +44,8 @@ const state = {
 if (state.place !== "world") state.lastCity = state.place;
 
 let map: MLMap;
+// Live API mode is behind a flag so the public preview keeps working with seeded data only.
+const live = { enabled: liveFlag(params), config: null as ApiConfig | null, turnstile: null as TurnstileField | null, cooldownUntil: null as number | null };
 const popup = new Popup({ closeButton: true, maxWidth: "280px" });
 
 function nowDH(): { d: number; h: number } {
@@ -454,6 +458,25 @@ function openPicker() {
   renderPicker();
   ($("#picker") as HTMLDialogElement).showModal();
   showStep(1);
+  $("#live-note").textContent = "";
+  ($("#submit-mood") as HTMLButtonElement).disabled = false;
+}
+
+/** Live mode: re-check the server-side cooldown (nothing is stored on the device) and mount Turnstile. */
+async function prepareLiveSubmit() {
+  if (!live.config) return;
+  const note = $("#live-note");
+  const btn = $("#submit-mood") as HTMLButtonElement;
+  live.cooldownUntil = await cooldownFor(pick.city);
+  if (live.cooldownUntil && live.cooldownUntil > Date.now()) {
+    btn.disabled = true;
+    note.textContent = `You've already shared for ${cities[pick.city].name}. You can share again at ${timeLabel(live.cooldownUntil)}.`;
+    return;
+  }
+  btn.disabled = false;
+  note.textContent = "A quick, privacy-friendly bot check runs before sending.";
+  live.turnstile ??= new TurnstileField($("#turnstile-box"), live.config.turnstile_site_key);
+  try { await live.turnstile.mount(); } catch { note.textContent = "The bot check could not load. Please try again."; }
 }
 
 function initPicker() {
@@ -465,7 +488,7 @@ function initPicker() {
     if (e.target === dlg) { dlg.close(); return; }
     if (!t) return;
     if (t.hasAttribute("data-close")) dlg.close();
-    else if (t.hasAttribute("data-next")) showStep(currentStep + 1);
+    else if (t.hasAttribute("data-next")) { showStep(currentStep + 1); if (currentStep === 3) void prepareLiveSubmit(); }
     else if (t.hasAttribute("data-back")) showStep(currentStep - 1);
     else if (t.dataset.pcity) { pick.city = t.dataset.pcity as "munich"; pick.cell = null; $("#area-status").textContent = "Area cleared. Counted at city level unless you share your area."; renderPicker(); t.focus(); }
     else if (t.dataset.pmood) { pick.mood = Number(t.dataset.pmood); renderPicker(); (document.querySelector(`[data-pmood="${pick.mood}"]`) as HTMLElement).focus(); }
@@ -495,7 +518,10 @@ function initPicker() {
       (pos) => {
         // Converted on the device; the coordinates are dropped right here and never stored or sent.
         const cell = latLngToCell(pos.coords.latitude, pos.coords.longitude, RES);
-        const inCity = cities[pick.city].cells.some((c) => c.id === cell);
+        const cityDef = CITIES.find((x) => x.id === pick.city)!;
+        const inCity = live.config
+          ? greatCircleDistance(cellToLatLng(cell), [cityDef.lat, cityDef.lng], UNITS.km) <= cityDef.radiusKm
+          : cities[pick.city].cells.some((c) => c.id === cell);
         pick.cell = inCity ? cell : null;
         st.innerHTML = inCity
           ? `Your area: hex <code>${cell}</code> (~0.74 km²). Coordinates discarded on this device.`
@@ -505,22 +531,42 @@ function initPicker() {
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     );
   });
-  $("#submit-mood").addEventListener("click", submitMood);
+  $("#submit-mood").addEventListener("click", () => void submitMood());
   $("#reveal-share").addEventListener("click", () => { dlg.close(); openShare(); });
 }
 
-function submitMood() {
+async function submitMood() {
   const { d, h } = nowDH();
   const c = cities[pick.city];
-  state.local.push({ city: c.id, cell: pick.cell, mood: pick.mood, d, h });
-  state.lastPayload = {
+  const payload = {
     city: c.id,
     cell: pick.cell ?? "",
     mood: MOODS[pick.mood].id,
-    place_type: pick.place >= 0 ? PLACE_TYPES[pick.place] : "",
-    reasons: pick.reasons.map((r) => REASONS[r]),
-    turnstile_token: "<checked by the Worker, not stored>",
+    place_type: pick.place >= 0 ? PLACE_IDS[pick.place] : "",
+    reasons: pick.reasons.map((r) => REASON_IDS[r]),
   };
+  state.lastPayload = { ...payload, turnstile_token: "<checked by the Worker, not stored>" };
+  let liveLine = "Prototype: your tap was added instantly, only in this browser tab. The real app adds +1 to a counter and publishes it in the next snapshot (every 5–15 min).";
+  if (live.config) {
+    const btn = $("#submit-mood") as HTMLButtonElement;
+    const note = $("#live-note");
+    btn.disabled = true;
+    note.textContent = "Sending…";
+    const token = await live.turnstile?.getToken();
+    if (!token) { note.textContent = "The bot check didn't finish. Please try again."; btn.disabled = false; return; }
+    const res = await postMood({ ...payload, turnstile_token: token });
+    live.turnstile?.reset();
+    if (res.kind === "rate_limited") {
+      note.textContent = res.nextAllowedAt ? `You've already shared recently. You can share again at ${timeLabel(res.nextAllowedAt)}.` : "You've already shared recently.";
+      return;
+    }
+    if (res.kind === "error") { note.textContent = `Couldn't send (${res.error}). Please try again.`; btn.disabled = false; return; }
+    note.textContent = "";
+    live.cooldownUntil = res.nextAllowedAt;
+    liveLine = `Counted on the server: +1 on an anonymous counter, nothing else. It appears on the public map after the next snapshot. You can share again at ${timeLabel(res.nextAllowedAt)}. (The map below still shows preview data.)`;
+  } else {
+    state.local.push({ city: c.id, cell: pick.cell, mood: pick.mood, d, h });
+  }
   if (state.place !== c.id) setPlace(c.id as Place);
   else renderAll();
   // reveal: share of people in the city who feel the same around this hour, today vs usual
@@ -534,7 +580,7 @@ function submitMood() {
     <p class="eyebrow">Counted. Thank you.</p>
     <p class="reveal-big">${same}% of people in ${c.name} feel ${m.name.toLowerCase()} ${m.emoji} around now, too.</p>
     <p>${c.name} today: index <strong>${ti}</strong> vs <strong>${ui}</strong> on a usual ${WEEKDAYS[d]}.${reasons.length ? ` People who feel ${m.name.toLowerCase()} most often mention <strong>${reasons.join("</strong> and <strong>")}</strong>.` : ""}</p>
-    <p class="muted small">Prototype: your tap was added instantly, only in this browser tab. The real app adds +1 to a counter and publishes it in the next snapshot (every 5–15 min).</p>`;
+    <p class="muted small" id="reveal-note">${liveLine}</p>`;
   showStep(4);
   if (pick.cell && map) {
     const [lat, lng] = cellToLatLng(pick.cell);
@@ -582,6 +628,11 @@ function initShare() {
 
 // ---------- boot ----------
 async function boot() {
+  if (live.enabled) {
+    live.config = await loadConfig();
+    $(".tag").textContent = live.config ? "Preview · live submissions on (map still seeded)" : "Prototype · fake data (live API unavailable)";
+    document.body.dataset.live = live.config ? "on" : "unavailable";
+  }
   initWhen();
   initTabs();
   initPicker();
