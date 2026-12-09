@@ -37,6 +37,9 @@ export const PLACE_TYPES = [
 ] as const;
 export const P = PLACE_TYPES.length;
 
+/** Stable API ids for place types (same order as PLACE_TYPES). */
+export const PLACE_IDS = ["home", "work", "park", "cafe", "transit", "shop", "sport", "culture", "friends", "other"] as const;
+
 export const PLACE_ICONS = ["🏠", "💼", "🌳", "☕", "🚆", "🛍️", "🏃", "🎭", "👥", "•"];
 
 export const REASONS = [
@@ -53,6 +56,15 @@ export const REASONS = [
   "Money",
 ] as const;
 export const R = REASONS.length;
+/** Stable API ids for reasons (same order as REASONS). No Health or Medication tag, by design. */
+export const REASON_IDS = ["weather", "friends", "family", "work", "food", "music", "nature", "transit", "sleep", "news", "money"] as const;
+
+/** Cities that accept submissions. A cell must lie within radiusKm of the centre. */
+export interface City { id: string; name: string; country: string; tz: string; lat: number; lng: number; radiusKm: number }
+export const CITIES: City[] = [
+  { id: "munich", name: "Munich", country: "DE", tz: "Europe/Berlin", lat: 48.139, lng: 11.575, radiusKm: 16 },
+  { id: "starnberg", name: "Starnberg", country: "DE", tz: "Europe/Berlin", lat: 47.999, lng: 11.338, radiusKm: 8 },
+];
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 

@@ -3,11 +3,26 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["vite/client", "node"]
+    "types": [
+      "vite/client",
+      "node"
+    ]
   },
-  "include": ["src", "tests", "playwright.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "playwright.config.ts"
+  ],
+  "exclude": [
+    "tests/worker",
+    "worker"
+  ]
 }

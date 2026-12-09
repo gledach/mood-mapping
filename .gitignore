@@ -1,8 +1,8 @@
-node_modules
-dist
-.wrangler
-test-results
-playwright-report
 *.log
 .env*
+.wrangler
+dist
+node_modules
+playwright-report
 public/tiles
+test-results

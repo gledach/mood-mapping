@@ -6,10 +6,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "typecheck": "tsc -p .",
-    "test": "vitest run",
+    "typecheck": "tsc -p . && tsc -p worker && tsc -p tests/worker",
+    "test": "vitest run && vitest run -c vitest.worker.config.ts",
     "test:e2e": "playwright test",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler d1 migrations apply mood-mapping-preview --remote && wrangler deploy",
+    "test:unit": "vitest run",
+    "test:worker": "vitest run -c vitest.worker.config.ts",
+    "db:migrate:preview": "wrangler d1 migrations apply mood-mapping-preview --remote"
   },
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.34.6",
@@ -23,6 +26,7 @@
     "pmtiles": "^4.5.0"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.1",
     "@cloudflare/workers-types": "^5.20261207.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",

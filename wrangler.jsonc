@@ -3,14 +3,38 @@
   "name": "mood-mapping-preview",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  // Static prototype + a tiny Worker that serves the self-hosted PMTiles basemap from EU R2 with Range support.
-  // No database, no logs of ours. Fake data is generated in the browser.
+  // Preview: static prototype + submission API + self-hosted tiles. All storage is created with the EU jurisdiction.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/tiles/*"]
+    "run_worker_first": ["/tiles/*", "/api/*"]
   },
   "r2_buckets": [{ "binding": "TILES", "bucket_name": "mood-mapping-tiles", "jurisdiction": "eu" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mood-mapping-preview", // created with --jurisdiction eu
+      "database_id": "bab10119-d257-4cc6-bee3-4a433d9f7188",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "LIMITER", "class_name": "Limiter" },
+      { "name": "SALT", "class_name": "SaltKeeper" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limiter", "SaltKeeper"] }],
+  "vars": {
+    // Cloudflare's public always-pass TEST site key. TODO(Alek): replace with the real site key, add the real secret via
+    // `wrangler secret put TURNSTILE_SECRET_KEY` (secure field), and set TURNSTILE_TEST_MODE to "false".
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "TURNSTILE_TEST_MODE": "true",
+    "DO_JURISDICTION": "eu",
+    "COOLDOWN_MINUTES": "180",
+    "DAILY_CAP": "6"
+  },
+  // Keep request logs off: we don't want IPs in logs we control.
   "observability": { "enabled": false }
 }
