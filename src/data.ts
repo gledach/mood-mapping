@@ -16,7 +16,7 @@ export const pidx = (d: number, h: number, p: number, m: number) => ((d * 24 + h
 export interface CellData {
   id: string; // H3 res 8
   area: string; // nearest seeded neighbourhood, used for readable labels (never a named venue)
-  counts: Uint16Array; // [7][24][M]
+  counts: ArrayLike<number>; // [7][24][M]
 }
 
 export interface CityData {
@@ -27,11 +27,11 @@ export interface CityData {
   zoom: number;
   cells: CellData[];
   /** Shares submitted with the city picker only (no cell). Counted at city level. */
-  cityWide: Uint32Array; // [7][24][M]
+  cityWide: ArrayLike<number>; // [7][24][M]
   /** City-level only: mood x place type. */
-  placeCounts: Uint32Array; // [7][24][P][M]
+  placeCounts: ArrayLike<number>; // [7][24][P][M]
   /** City-level only: mood x reason (last 4 weeks). */
-  reasonCounts: Uint32Array; // [M][R]
+  reasonCounts: ArrayLike<number>; // [M][R]
 }
 
 interface District {
@@ -273,6 +273,21 @@ function generateCity(
   }
 
   return { id, name, country, center, zoom, cells: cityCells, cityWide, placeCounts, reasonCounts };
+}
+
+/** Neighbourhood labels for readable hex names (never venues). Used for seeded and live data. */
+export const DISTRICTS: Record<string, { name: string; lat: number; lng: number }[]> = {
+  munich: MUNICH.map(({ name, lat, lng }) => ({ name, lat, lng })),
+  starnberg: STARNBERG.map(({ name, lat, lng }) => ({ name, lat, lng })),
+};
+export function areaName(cityId: string, cell: string): string {
+  const ll = cellToLatLng(cell);
+  let best = "", bd = Infinity;
+  for (const d of DISTRICTS[cityId] ?? []) {
+    const km = greatCircleDistance(ll, [d.lat, d.lng], UNITS.km);
+    if (km < bd) [bd, best] = [km, d.name];
+  }
+  return best;
 }
 
 export const SEED = 20261209;

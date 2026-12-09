@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   (page as any)._thirdParty = thirdParty;
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
-  await page.waitForFunction(() => (window as any).document.querySelector("#map canvas"));
+  await expect(page.locator("body")).toHaveAttribute("data-map-ready", "true", { timeout: 30_000 });
   await page.waitForTimeout(2500);
 });
 
@@ -99,4 +99,14 @@ test("no cookies or storage are written", async ({ page, context }) => {
   expect(await context.cookies()).toEqual([]);
   const storage = await page.evaluate(() => [localStorage.length, sessionStorage.length]);
   expect(storage).toEqual([0, 0]);
+});
+
+test("MapLibre is lazy: the first-load scripts don't include the map chunk", async ({ page }) => {
+  const html = await (await page.request.get("/")).text();
+  const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+  const preloads = [...html.matchAll(/<link[^>]+rel="modulepreload"[^>]+href="([^"]+)"/g)].map((m) => m[1]);
+  expect(scripts.length).toBe(1);
+  expect([...scripts, ...preloads].some((s) => /map-|maplibre/.test(s))).toBe(false);
+  const entry = await (await page.request.get(scripts[0])).body();
+  expect(entry.length).toBeLessThan(20_000);
 });

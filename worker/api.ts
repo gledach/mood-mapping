@@ -4,6 +4,8 @@ import { validateSubmission } from "./validate";
 import { verifyTurnstile } from "./turnstile";
 import { hmacHex, limiterFor } from "./limiter";
 import { addToCounters } from "./counters";
+import { riskFor } from "./plausibility";
+import { serveSnapshot } from "./snapshot-serve";
 
 const MAX_BODY = 1024;
 
@@ -75,8 +77,14 @@ export async function handleApi(req: Request, env: Env, url: URL, now = Date.now
       return err(429, "rate_limited", { reason: lim.reason, next_allowed_at: lim.nextAllowedAt }, { "retry-after": String(retry) });
     }
 
-    await addToCounters(env.DB, s, now);
+    const risk = riskFor(CITIES.find((c) => c.id === s.city)!, req.cf as Record<string, unknown> | undefined);
+    await addToCounters(env.DB, s, now, risk);
     return json(200, { ok: true, next_allowed_at: lim.nextAllowedAt, published_after: "next snapshot (5–15 min)" });
+  }
+
+  if (path.startsWith("/api/snapshot/")) {
+    if (req.method !== "GET" && req.method !== "HEAD") return err(405, "method_not_allowed", {}, { allow: "GET" });
+    return serveSnapshot(req, env, url);
   }
 
   return err(404, "not_found");

@@ -1,16 +1,23 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Top level = PREVIEW (mood-mapping-preview.fizikaneri.workers.dev). `pnpm deploy` only ever targets this.
+  // Staging and production are separate environments below with their own Worker, D1, R2 and Durable Objects.
+  // All storage is created with the EU jurisdiction.
   "name": "mood-mapping-preview",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  // Preview: static prototype + submission API + self-hosted tiles. All storage is created with the EU jurisdiction.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/tiles/*", "/api/*"]
   },
-  "r2_buckets": [{ "binding": "TILES", "bucket_name": "mood-mapping-tiles", "jurisdiction": "eu" }],
+  // Snapshot job every 5 minutes; with the pending → latest promotion visitors see data 5–10 minutes old.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "r2_buckets": [
+    { "binding": "TILES", "bucket_name": "mood-mapping-tiles", "jurisdiction": "eu" },
+    { "binding": "SNAPSHOTS", "bucket_name": "mood-mapping-snapshots", "jurisdiction": "eu" }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -27,14 +34,72 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limiter", "SaltKeeper"] }],
   "vars": {
-    // Cloudflare's public always-pass TEST site key. TODO(Alek): replace with the real site key, add the real secret via
-    // `wrangler secret put TURNSTILE_SECRET_KEY` (secure field), and set TURNSTILE_TEST_MODE to "false".
+    // Cloudflare's public always-pass TEST site key. TODO(Alek): real keys go to staging/production, see below.
     "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
     "TURNSTILE_TEST_MODE": "true",
     "DO_JURISDICTION": "eu",
     "COOLDOWN_MINUTES": "180",
-    "DAILY_CAP": "6"
+    "DAILY_CAP": "6",
+    "K_ANON": "10",
+    "CITY_UNLOCK": "250"
   },
-  // Keep request logs off: we don't want IPs in logs we control.
-  "observability": { "enabled": false }
+  // No Workers Logs, no Logpush, no tail consumers: we don't want IPs in logs we control.
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false } },
+  "logpush": false,
+
+  "env": {
+    "staging": {
+      "name": "mood-mapping-staging",
+      // TODO(Alek/agent): create before the first staging deploy:
+      //   wrangler d1 create mood-mapping-staging --jurisdiction eu   (put the id below)
+      //   wrangler r2 bucket create mood-mapping-snapshots-staging --jurisdiction eu
+      "d1_databases": [
+        { "binding": "DB", "database_name": "mood-mapping-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [
+        { "binding": "TILES", "bucket_name": "mood-mapping-tiles", "jurisdiction": "eu" },
+        { "binding": "SNAPSHOTS", "bucket_name": "mood-mapping-snapshots-staging", "jurisdiction": "eu" }
+      ],
+      "durable_objects": { "bindings": [{ "name": "LIMITER", "class_name": "Limiter" }, { "name": "SALT", "class_name": "SaltKeeper" }] },
+      "vars": {
+        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+        "TURNSTILE_TEST_MODE": "true",
+        "DO_JURISDICTION": "eu",
+        "COOLDOWN_MINUTES": "180",
+        "DAILY_CAP": "6",
+        "K_ANON": "10",
+        "CITY_UNLOCK": "250"
+      },
+      "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false } },
+      "logpush": false
+    },
+    "production": {
+      "name": "mood-mapping",
+      // TODO(Alek): custom domain once decided (decision 5), then:
+      //   "routes": [{ "pattern": "<domain>", "custom_domain": true }], "workers_dev": false
+      // TODO: wrangler d1 create mood-mapping-production --jurisdiction eu (id below)
+      //       wrangler r2 bucket create mood-mapping-snapshots-production --jurisdiction eu
+      "d1_databases": [
+        { "binding": "DB", "database_name": "mood-mapping-production", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+      ],
+      "r2_buckets": [
+        { "binding": "TILES", "bucket_name": "mood-mapping-tiles", "jurisdiction": "eu" },
+        { "binding": "SNAPSHOTS", "bucket_name": "mood-mapping-snapshots-production", "jurisdiction": "eu" }
+      ],
+      "durable_objects": { "bindings": [{ "name": "LIMITER", "class_name": "Limiter" }, { "name": "SALT", "class_name": "SaltKeeper" }] },
+      "vars": {
+        // TODO(Alek): real Turnstile site key here; the secret via `wrangler secret put TURNSTILE_SECRET_KEY --env production`
+        // (secure field, never in chat). Until then submissions fail closed with "turnstile_failed".
+        "TURNSTILE_SITE_KEY": "",
+        "TURNSTILE_TEST_MODE": "false",
+        "DO_JURISDICTION": "eu",
+        "COOLDOWN_MINUTES": "180",
+        "DAILY_CAP": "6",
+        "K_ANON": "10",
+        "CITY_UNLOCK": "250"
+      },
+      "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false } },
+      "logpush": false
+    }
+  }
 }

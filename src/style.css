@@ -168,3 +168,10 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padd
 .legend details summary::-webkit-details-marker { display: none; }
 .legend details summary::before { content: "▸ "; }
 .legend details[open] summary::before { content: "▾ "; }
+
+/* live data + offline (week 2) */
+.data-note { background: #e8efe9; border-left: 3px solid #4f7a5f; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 0 0 12px; }
+.data-note[data-status="collecting"] { background: #f4ecdc; border-left-color: #b48a3c; }
+.map-fallback { position: absolute; inset: auto 16px 16px 16px; background: var(--card); padding: 12px; border-radius: 12px; }
+.offline-box .btn { margin-top: 6px; }
+.loading { color: var(--muted); font-size: 14px; }

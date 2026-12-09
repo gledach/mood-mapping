@@ -4,6 +4,8 @@ export interface Env {
   ASSETS: Fetcher;
   TILES: R2Bucket;
   DB: D1Database;
+  /** Published snapshots (EU jurisdiction). Visitors read these, never D1. */
+  SNAPSHOTS: R2Bucket;
   LIMITER: DurableObjectNamespace<Limiter>;
   SALT: DurableObjectNamespace<SaltKeeper>;
   /** Public site key. Preview uses Cloudflare's always-pass test key. TODO(Alek): set the real one in wrangler.jsonc vars. */
@@ -15,5 +17,9 @@ export interface Env {
   /** "eu" in every deployed config; "none" only in local tests (workerd has no jurisdictions). */
   DO_JURISDICTION?: string;
   COOLDOWN_MINUTES?: string;
+  /** k-anonymity threshold (default 10). */
+  K_ANON?: string;
+  /** Shares in 28 days before a city's live map opens (decision for Alek; default 250). */
+  CITY_UNLOCK?: string;
   DAILY_CAP?: string;
 }

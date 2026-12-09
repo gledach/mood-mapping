@@ -91,7 +91,7 @@ describe("POST /api/mood: happy path", () => {
   it("stores no person-level data anywhere in D1", async () => {
     await submit(valid({ mood: "content" }), { ua: "Mozilla/5.0 unique-UA-xyz", ip: "198.51.100.42" });
     const tables = (await E.DB.prepare("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations'").all<{ name: string; sql: string }>()).results;
-    expect(tables.map((t) => t.name).sort()).toEqual(["cities", "mood_counts", "reason_counts", "snapshots"]);
+    expect(tables.map((t) => t.name).sort()).toEqual(["cities", "mood_counts", "quarantine_stats", "reason_counts", "snapshots"]);
     for (const t of tables.filter((t) => t.name !== "cities")) expect(t.sql).not.toMatch(/\b(ip|user_agent|hash|lat|lng|latitude|longitude|created_at|token)\b/i);
     for (const t of ["mood_counts", "reason_counts"]) {
       const dump = JSON.stringify((await E.DB.prepare(`SELECT * FROM ${t}`).all()).results);

@@ -9,7 +9,7 @@ test("live mode: submit through Turnstile, then the server-side cooldown applies
   const mobile = test.info().project.name === "mobile";
   await page.goto("/?live=1");
   await expect(page.locator("body")).toHaveAttribute("data-live", "on", { timeout: 30_000 });
-  await expect(page.locator(".tag")).toContainText("live submissions on");
+  await expect(page.locator(".tag")).toContainText("live data where a city has enough shares");
 
   const open = async () => page.locator(mobile ? "#open-picker-fab" : "#open-picker").click();
   await open();
@@ -53,4 +53,27 @@ test("API rejects cross-origin and free-text submissions", async ({ request, bas
   const free = await request.post("/api/mood", { headers: { origin: baseURL! }, data: { city: "munich", mood: "calm", comment: "hi", turnstile_token: "x" } });
   expect(free.status()).toBe(400);
   expect((await free.json()).error).toBe("unknown_field");
+});
+
+test("live snapshots: a city below the threshold falls back to preview data with a clear notice", async ({ page, request }) => {
+  const api = await request.get("/api/snapshot/starnberg");
+  expect(api.status()).toBe(200);
+  expect(api.headers()["cache-control"]).toContain("max-age=60");
+  const snap = await api.json();
+  expect(snap.schema).toBe(1);
+  expect(snap.version).toMatch(/^\d{8}T\d{4}Z$/);
+  if (snap.status === "collecting") {
+    expect(snap.windows).toEqual({});
+    expect(snap.needed).toBeGreaterThan(0);
+  }
+  expect((await request.get("/api/snapshot/atlantis")).status()).toBe(400);
+
+  await page.goto("/?live=1&city=starnberg");
+  await expect(page.locator("body")).toHaveAttribute("data-snapshots", "loaded", { timeout: 30_000 });
+  const note = page.locator("#view-map .data-note");
+  if (snap.status === "collecting") await expect(note).toContainText(`${snap.needed.toLocaleString("en")} more shares until its live map opens`);
+  else await expect(note).toContainText("Live data");
+  await expect(page.locator("body")).toHaveAttribute("data-map-ready", "true", { timeout: 30_000 });
+  await page.waitForTimeout(2000);
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${test.info().project.name}-12-live-collecting.png` });
 });

@@ -9,10 +9,10 @@
     "typecheck": "tsc -p . && tsc -p worker && tsc -p tests/worker",
     "test": "vitest run && vitest run -c vitest.worker.config.ts",
     "test:e2e": "playwright test",
-    "deploy": "vite build && wrangler d1 migrations apply mood-mapping-preview --remote && wrangler deploy",
+    "deploy": "vite build && wrangler d1 migrations apply mood-mapping-preview --remote --env=\"\" && wrangler deploy --env=\"\"",
     "test:unit": "vitest run",
     "test:worker": "vitest run -c vitest.worker.config.ts",
-    "db:migrate:preview": "wrangler d1 migrations apply mood-mapping-preview --remote"
+    "db:migrate:preview": "wrangler d1 migrations apply mood-mapping-preview --remote --env=\"\""
   },
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.34.6",

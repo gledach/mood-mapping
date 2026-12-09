@@ -50,6 +50,23 @@ Siteverify** (no `remoteip` sent) → **limiter** → **+1 on D1 counters** in o
   hostname and action.
 - Turnstile is the only external request, made only in live mode at the submit step (`challenges.cloudflare.com`, allowed in the CSP).
 
+## Publishing (MVP week 2)
+
+- **Snapshot job**: a Cron Trigger (`*/5 * * * *`) reads the D1 counters for the last 28 days, runs the plausibility weighting (risk-flagged shares count 0.5) and the outlier quarantine (a bucket where one mood suddenly dominates is held above ~4× its usual volume until it becomes varied again), applies the k-anonymity roll-up (res 8 → res 7 → res 6 → hidden) and writes versioned JSON to R2 (EU): `snapshots/{city}/v/{version}.json`, `pending.json`, `latest.json`. A pending snapshot is promoted to `latest` on the next run (≥ 5 min later), so the public map is always 5–10 minutes behind. Versions older than 48 h are deleted.
+- **Serving**: `GET /api/snapshot/{city}` (latest, `max-age=60, stale-while-revalidate=300`, ETag/304) and `GET /api/snapshot/{city}/{version}` (immutable). Visitors never read D1; these routes only touch R2.
+- **Thresholds**: a city publishes only "collecting / N more shares" until `CITY_UNLOCK` (250) shares in the window; inside a city every hex, area, hour, reason and place type needs ≥ `K_ANON` (10). Roll-up areas are published as parent hex ids, never as the thin res-8 ids.
+- **Frontend**: `?live=1` reads the snapshots. A city below the threshold (or with no snapshot yet) falls back to the seeded preview data with a visible notice. Custom hour ranges are city-level only (from the k-suppressed hourly matrix); the hex map uses the fixed windows. Seeded mode is still the default.
+- **Lazy map**: the entry script is ~3 kB; the app (~252 kB raw / 81 kB gzip, mostly h3-js) follows, and MapLibre + PMTiles + basemap style (~1.15 MB raw / 314 kB gzip + worker) load only after the page has rendered.
+- **Offline (opt-in)**: Privacy tab → "Save for offline use" registers `/sw.js` (built from `sw/sw-template.js`). It caches the app shell, hashed assets, basemap glyphs/sprites, `/api/config` and the latest snapshot per city. It never caches tiles, mood submissions or the cooldown status. Installed (standalone) apps turn it on automatically. Turning it off unregisters the worker and deletes the caches. Because this stores data on the device, it is opt-in (TDDDG §25); have the lawyer confirm.
+
+### Environments
+
+`wrangler.jsonc` top level = **preview** (`mood-mapping-preview`, test Turnstile keys). `env.staging` and `env.production` are defined but their D1 databases and snapshot buckets are not created yet (placeholder ids, TODOs in the file). Always pass an env: `npm run deploy` uses `--env=""` (preview). Production fails closed until real Turnstile keys are set.
+
+### Logging
+
+Workers Logs (observability), invocation logs, Logpush and tail consumers are all off for the Worker (checked via the API, and pinned off in `wrangler.jsonc`). The code has no `console` calls, and the limiter only sees a salted hash. Account-level Logpush jobs could not be listed with the current token; check them in the dashboard (Analytics & Logs → Logpush) before launch.
+
 ## Privacy properties of the prototype
 
 - No cookies, no localStorage/sessionStorage (tested), nothing leaves the browser.
