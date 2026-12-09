@@ -2,7 +2,7 @@
 
 Status: proposal, 9 Dec 2026. Source of truth for the product: the concept page
 [Mood Mapping: product concept](https://cursor.com/canvas/store-ad16bb93-0a2b-4697-8b02-5c6f925ab025/49cbf7fa-8d5b-4a45-be85-8c6cbc2054c3).
-Starting point: the clickable prototype at <https://mood-mapping-preview.fizikaneri.workers.dev> (commit `b3c669a`).
+Starting point: the clickable prototype (commit `b3c669a`), since turned into the open-source demo.
 Not legal advice.
 
 **Goal of the MVP:** a real person in Munich or Starnberg can tap a mood in under ten seconds, the tap becomes +1 on an

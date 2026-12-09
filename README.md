@@ -1,10 +1,15 @@
-# Mood Mapping · clickable prototype
+# Mood Mapping
 
-A weather report for feelings: tap how you feel, see how your city feels, find where people are happiest.
-This is the **static prototype** with **fake, seeded data** for Munich and Starnberg. Source of truth for the product is the concept page
-("Mood Mapping: product concept").
+**A weather report for feelings.** Tap how you feel, see how your city feels, find where people are happiest, without
+accounts, cookies or tracking. Open source (MIT), privacy by design, runs on **Cloudflare's free plan**.
 
-**Preview:** https://mood-mapping-preview.fizikaneri.workers.dev
+**Live demo:** https://mood-mapping-preview.fizikaneri.workers.dev (seeded, fake data for Munich and Starnberg)
+
+> **This repository is a demo.** The default build shows **synthetic data generated in your browser**; nothing you tap is
+> sent anywhere. The full product (submissions API, Turnstile, limiter, D1 counters, snapshot cron) is in the code
+> under `env.live` but is switched off in the default deployment. Source of truth for the product idea is the concept
+> page "Mood Mapping: product concept". Not legal advice: running live mode with real people's moods needs your own GDPR,
+> ePrivacy and TDDDG §25 review (the 24 h limiter, Turnstile and Cloudflare transfers in particular).
 
 ## What's in it
 
@@ -14,19 +19,82 @@ This is the **static prototype** with **fake, seeded data** for Munich and Starn
 - **City mood heatmap**: H3 res-8 hexes coloured by a smoothed happiness index, or by the share of a single mood.
 - **k-anonymity with roll-up** (default k = 10, try it in the Privacy tab or with `?k=5`): a hex shows numbers only with ≥ k
   shares; thin hexes merge (only their remainder, so nothing can be differenced) into the res-7 parent, then res-6, else stay blank
-  with no number. Hatched = merged, grey hatch = not enough yet.
+  with no number. Hatched = merged, grey hatch = not enough yet. See [docs/DISCLOSURE.md](docs/DISCLOSURE.md).
 - **Happy places**: happiest hexes (≥ k, shrinkage score, max one per neighbourhood) and happiest place types (city level only).
   Positive rankings only; no saddest list.
 - **Time filter**: presets plus hour range and weekdays; everything (map, lists, cards) follows it.
-- **Live pulse** (fake): last 60 minutes at city level from a "snapshot", never per tap.
-- **World view**: seeded cities, one dot per city above an unlock threshold.
-- **Share cards**: 1200×630 (X / LinkedIn link), 1080×1080 (Instagram), 1080×1350 (portrait), PNG download + alt text.
-- **List view** for screen readers, keyboard-friendly tabs/radios/dialogs, `prefers-reduced-motion` respected, legend uses text and patterns.
+- **World view**, **DE/EN** (browser language, `?lang=`, nothing stored), **share cards** (1200×630, 1080×1080, 1080×1350,
+  PNG download + alt text, link previews), **embeds** for local media, **opt-in offline mode**.
+- **Accessible**: list view for screen readers, keyboard-friendly tabs/radios/dialogs, `prefers-reduced-motion`, axe (WCAG 2.2 AA) in CI.
+  See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
 
-## Submissions API (MVP week 1)
+## How the demo fits the free plan
 
-The preview runs the real submission path behind a flag: open **`/?live=1`**. Without the flag the page is the
-seeded-data prototype as before. The map still shows seeded data until the week-2 snapshot job exists.
+Cloudflare's free Workers plan allows 100,000 Worker requests per day and **10 ms CPU per request**. Static asset requests are free and
+unlimited, and do not invoke a Worker. The default config (`wrangler.jsonc`) therefore:
+
+- serves the whole app, every share card (PNG), link-preview page and embed as **static assets**, rendered at build time
+  by `scripts/build-static.ts` (no runtime rendering);
+- sets `assets.run_worker_first = ["/tiles/*"]`: **only** the basemap goes through the Worker (`worker/demo.ts`, ~40 lines), which
+  does HTTP Range reads from an EU R2 bucket (static assets have no Range support, PMTiles needs it);
+- has no API, no D1, no Durable Objects, no cron, no secrets.
+
+Measured CPU for the tile Worker: see [docs/DEMO-MODE.md](docs/DEMO-MODE.md).
+
+## Deploy your own on Cloudflare (free plan)
+
+You need a free Cloudflare account, Node 24+ and pnpm 10 (`corepack enable`). R2 has a free tier (10 GB) but requires a payment
+method on file when you enable it.
+
+```bash
+# 1. Fork gledach/mood-mapping on GitHub, then clone your fork
+git clone https://github.com/<you>/mood-mapping && cd mood-mapping
+pnpm install
+
+# 2. Log in to Cloudflare (opens a browser)
+pnpm exec wrangler login
+
+# 3. Basemap extracts: Munich + Starnberg z0-13 (~14 MB) and the world z0-4 (~6 MB), from the Protomaps daily build
+pnpm tiles:fetch            # downloads the go-pmtiles CLI on Linux/macOS if needed (Windows: Git Bash/WSL + pmtiles.exe)
+
+# 4. Create the EU R2 bucket and upload the tiles (bucket name: mood-mapping-tiles, see wrangler.jsonc)
+pnpm tiles:upload           # = wrangler r2 bucket create mood-mapping-tiles --jurisdiction eu + two object puts
+
+# 5. Build and deploy. SITE_URL is the public origin: used for Open Graph images and embed links.
+#    On first deploy you don't know your workers.dev URL yet: deploy once with a guess, read the URL wrangler prints, deploy again.
+SITE_URL=https://mood-mapping-demo.<your-subdomain>.workers.dev pnpm run deploy
+#    (PowerShell:  $env:SITE_URL="https://..."; pnpm run deploy)
+```
+
+`pnpm run deploy` = `vite build` + `scripts/build-static.ts` (cards, share pages, embeds) + `wrangler deploy`. Change the Worker name in
+`wrangler.jsonc` (`name`) if you like.
+
+**Optional: custom domain.** Add the domain to Cloudflare (DNS), then in `wrangler.jsonc` add
+`"routes": [{ "pattern": "mood.example.com", "custom_domain": true }]` and redeploy with `SITE_URL=https://mood.example.com`.
+Custom domains on Workers are free; the free plan limits still apply.
+
+**Optional: deploy from GitHub Actions.** `.github/workflows/deploy.yml` deploys after CI on `main`. It **skips cleanly** until you
+add the repository secrets `CLOUDFLARE_API_TOKEN` (an API token with *Workers Scripts: Edit*) and `CLOUDFLARE_ACCOUNT_ID`.
+Optionally set the repository variable `SITE_URL`; otherwise the workers.dev URL is looked up. Tiles are uploaded once by hand (step 4).
+Never commit tokens: use *Settings → Secrets and variables → Actions*.
+
+Check it worked: open the URL; the map shows hexes over Munich; `curl -I https://<your-url>/tiles/region.pmtiles -H 'Range: bytes=0-15'` returns `206`.
+
+### Live mode (paid plan, optional)
+
+```bash
+pnpm exec wrangler r2 bucket create mood-mapping-snapshots --jurisdiction eu
+pnpm deploy:live            # builds with --mode live, applies D1 migrations, deploys env.live (D1 is provisioned on first deploy)
+pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --env live   # and set a real TURNSTILE_SITE_KEY + TURNSTILE_TEST_MODE "false"
+```
+
+Then open `/?live=1`. Run the live end-to-end tests with `BASE_URL=https://… LIVE_E2E=1 pnpm test:e2e`. Read the legal note above first.
+
+## Live mode: submissions API (MVP week 1)
+
+Live mode is the real product and **is not part of the default demo deployment**. It lives in `wrangler.jsonc` under
+`env.live` and needs the Workers **paid** plan. Build it with `pnpm build:live` (sets `__LIVE__`) and open **`/?live=1`**.
+The demo build ignores `?live=1` and never calls an API.
 
 | Route | What it does |
 | --- | --- |
@@ -42,11 +110,11 @@ Siteverify** (no `remoteip` sent) → **limiter** → **+1 on D1 counters** in o
   day and deletes it at midnight; the Worker computes `HMAC(salt, IP + UA)`; 16 `Limiter` shards store only that key,
   a scope, a counter and timestamps. Rules: 1 share per city per 3 h, 6 per day, 1 per hex per day (the hex is
   stored as `HMAC(key, cell)`, never the cell id). Every row is deleted 24 h after creation (on access and by alarm).
-- **D1** `mood-mapping-preview` (EU jurisdiction), schema in `migrations/0001_counters.sql`: `cities`,
+- **D1** `mood-mapping-live` (EU jurisdiction), schema in `migrations/0001_counters.sql`: `cities`,
   `mood_counts`, `reason_counts` (city level only), `snapshots`. Counters only; no row is a person.
-- **Turnstile**: the preview uses Cloudflare's public **test keys** (always pass). **TODO(Alek):** create the real
-  widget, put the site key in `wrangler.jsonc`, add the secret with `wrangler secret put TURNSTILE_SECRET_KEY`
-  (secure field, never in chat) and set `TURNSTILE_TEST_MODE` to `"false"`. With a real key the Worker also checks
+- **Turnstile**: `env.live` ships Cloudflare's public **test keys** (always pass). For real use create your own
+  widget, put the site key in `wrangler.jsonc`, add the secret with `wrangler secret put TURNSTILE_SECRET_KEY --env live`
+  and set `TURNSTILE_TEST_MODE` to `"false"`. With a real key the Worker also checks
   hostname and action.
 - Turnstile is the only external request, made only in live mode at the submit step (`challenges.cloudflare.com`, allowed in the CSP).
 
@@ -55,75 +123,79 @@ Siteverify** (no `remoteip` sent) → **limiter** → **+1 on D1 counters** in o
 - **Snapshot job**: a Cron Trigger (`*/5 * * * *`) reads the D1 counters for the last 28 days, runs the plausibility weighting (risk-flagged shares count 0.5) and the outlier quarantine (a bucket where one mood suddenly dominates is held above ~4× its usual volume until it becomes varied again), applies the k-anonymity roll-up (res 8 → res 7 → res 6 → hidden) and writes versioned JSON to R2 (EU): `snapshots/{city}/v/{version}.json`, `pending.json`, `latest.json`. A pending snapshot is promoted to `latest` on the next run (≥ 5 min later), so the public map is always 5–10 minutes behind. Versions older than 48 h are deleted.
 - **Serving**: `GET /api/snapshot/{city}` (latest, `max-age=60, stale-while-revalidate=300`, ETag/304) and `GET /api/snapshot/{city}/{version}` (immutable). Visitors never read D1; these routes only touch R2.
 - **Thresholds**: a city publishes only "collecting / N more shares" until `CITY_UNLOCK` (250) shares in the window; inside a city every hex, area, hour, reason and place type needs ≥ `K_ANON` (10). Roll-up areas are published as parent hex ids, never as the thin res-8 ids.
-- **Frontend**: `?live=1` reads the snapshots. A city below the threshold (or with no snapshot yet) falls back to the seeded preview data with a visible notice. Custom hour ranges are city-level only (from the k-suppressed hourly matrix); the hex map uses the fixed windows. Seeded mode is still the default.
+- **Frontend**: Live mode (`?live=1`) reads the snapshots. A city below the threshold (or with no snapshot yet) falls back to the seeded preview data with a visible notice. Custom hour ranges are city-level only (from the k-suppressed hourly matrix); the hex map uses the fixed windows. The demo build is seeded-only.
 - **Lazy map**: the entry script is ~3 kB; the app (~252 kB raw / 81 kB gzip, mostly h3-js) follows, and MapLibre + PMTiles + basemap style (~1.15 MB raw / 314 kB gzip + worker) load only after the page has rendered.
 - **Offline (opt-in)**: Privacy tab → "Save for offline use" registers `/sw.js` (built from `sw/sw-template.js`). It caches the app shell, hashed assets, basemap glyphs/sprites, `/api/config` and the latest snapshot per city. It never caches tiles, mood submissions or the cooldown status. Installed (standalone) apps turn it on automatically. Turning it off unregisters the worker and deletes the caches. Because this stores data on the device, it is opt-in (TDDDG §25); have the lawyer confirm.
 
 ### Environments
 
-`wrangler.jsonc` top level = **preview** (`mood-mapping-preview`, test Turnstile keys). `env.staging` and `env.production` are defined but their D1 databases and snapshot buckets are not created yet (placeholder ids, TODOs in the file). Always pass an env: `npm run deploy` uses `--env=""` (preview). Production fails closed until real Turnstile keys are set.
+`wrangler.jsonc` top level is the **demo** (free plan). `env.live` is the full product. For staging and production copy the
+`live` block under new names (own D1, DO and R2 in the EU jurisdiction); the D1 `database_id` is filled in by wrangler on first deploy.
+Production fails closed until real Turnstile keys are set.
 
 ### Logging
 
-Workers Logs (observability), invocation logs, Logpush and tail consumers are all off for the Worker (checked via the API, and pinned off in `wrangler.jsonc`). The code has no `console` calls, and the limiter only sees a salted hash. Account-level Logpush jobs could not be listed with the current token; check them in the dashboard (Analytics & Logs → Logpush) before launch.
+Workers Logs (observability), invocation logs and Logpush are pinned off in `wrangler.jsonc`. The code has no `console` calls, and the limiter only sees a salted hash. If you run live mode, also check your account-level Logpush jobs and tail consumers in the dashboard (Analytics & Logs → Logpush).
 
-## Cycle 3: disclosure, languages, cards, embed, accessibility
+## Disclosure, languages, cards, embed, accessibility, languages, cards, embed, accessibility
 
 - **Daily stickiness and differencing guard**: the hex layout is fixed for the whole local day (28 full past days,
   today excluded), five disjoint time atoms keep every published slice at 0 or ≥ k, and a city-level audit stops
   subtraction between windows and totals. See [docs/DISCLOSURE.md](docs/DISCLOSURE.md).
 - **DE/EN**: detected from the browser, `?lang=de|en` switch, nothing stored. German basemap labels.
-- **Share cards** rendered in the Worker at `/card/{city}.png?format=x|square|portrait&lang=…`, with Open Graph
+- **Share cards** rendered in the live Worker at `/card/{city}.png?format=x|square|portrait&lang=…`, with Open Graph
   tags on `/?city=…&lang=…`. See [docs/CARDS.md](docs/CARDS.md).
-- **Embed** for local media at `/embed/{city}?lang=…`: one request, no JS, no cookies. See [docs/EMBED.md](docs/EMBED.md).
+- **Embed** for local media at `/embed/{city}?lang=…` (demo: static `/embed/{city}/` and `/embed/{city}/de/`): one request, no JS, no cookies. See [docs/EMBED.md](docs/EMBED.md).
 - **Accessibility**: axe (WCAG 2.2 AA) and keyboard tests in Playwright. See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
-
-## Privacy properties of the prototype
-
-- No cookies, no localStorage/sessionStorage (tested), nothing leaves the browser.
-- No third-party requests (tested): MapLibre GL, fonts (Fraunces, IBM Plex via @fontsource), glyphs, sprites and the
-  **Protomaps basemap are self-hosted**. Tiles are two PMTiles extracts (Munich/Starnberg z0–13, world z0–4) in an
-  **EU-jurisdiction R2 bucket**, served same-origin by a tiny Worker with HTTP Range support. Strict CSP in `public/_headers`.
 
 ## Stack
 
-Vite + vanilla TypeScript, MapLibre GL 6, pmtiles, @protomaps/basemaps, h3-js. Cloudflare Workers static assets + R2 (EU).
+Vite + vanilla TypeScript, MapLibre GL 6, pmtiles, @protomaps/basemaps, h3-js. Cloudflare Workers static assets + R2 (EU);
+live mode adds D1, Durable Objects, Cron Triggers and Turnstile.
 
 ```
 src/config.ts      moods, place types, reasons, k, prior m
 src/data.ts        deterministic fake generator (mulberry32 seed), counters only: [cell][weekday][hour][mood]
 src/aggregate.ts   filtering, summaries, k-anonymity roll-up, shrinkage, happy places   (pure, unit-tested)
 src/map.ts         MapLibre style from self-hosted Protomaps, hex layers, hatch patterns
-src/share.ts       share-card canvas renderer
-src/main.ts        UI wiring
-worker/index.ts    serves /tiles/*.pmtiles from R2 with Range; everything else from static assets
+src/share.ts       client-side share-card canvas renderer
+src/app.ts         UI wiring;  src/i18n.ts  DE/EN
+worker/demo.ts     the demo Worker: /tiles/* range reads from R2, nothing else
+worker/index.ts    the live Worker: API, limiter, snapshots, cards, embeds (env.live)
+scripts/build-static.ts   build-time cards, share pages, embeds, Open Graph tags
 ```
 
-## Run
+## Develop
 
 ```bash
 pnpm install
-scripts/fetch-tiles.sh        # needs the go-pmtiles CLI; writes public/tiles/*.pmtiles (git-ignored)
-pnpm dev                      # http://localhost:5173
-pnpm test                     # unit (aggregation, k-anonymity, schema) + Worker integration tests (Miniflare)
-pnpm build && pnpm test:e2e   # Playwright smoke at 1440×900 and 390×844 against vite preview
-BASE_URL=https://mood-mapping-preview.fizikaneri.workers.dev SHOTS_DIR=../mood-mapping-shots pnpm test:e2e   # incl. live API flow
+pnpm tiles:fetch               # basemap extracts into public/tiles (git-ignored)
+pnpm dev                       # http://localhost:5173
+pnpm typecheck && pnpm test    # unit tests + Worker integration tests (Miniflare, env.live)
+pnpm build && pnpm test:e2e    # Playwright at 1440×900 and 390×844 against vite preview (demo build)
+BASE_URL=https://your-demo-url SHOTS_DIR=./shots pnpm test:e2e   # the same against a deployed demo, with screenshots
 ```
 
-Deploy: `scripts/upload-tiles.sh` (once per basemap build), then `pnpm deploy` (applies D1 migrations, then deploys; needs `CLOUDFLARE_API_TOKEN` in the environment).
-CI: `.github/workflows/ci.yml` runs typecheck, unit, Worker integration and Playwright tests on every push to `main`. Deploys stay manual.
+CI (`.github/workflows/ci.yml`) runs a gitleaks scan of the full history, typecheck, unit, Worker and Playwright tests on every push.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [docs/](docs/).
 
-## Deliberate differences from the concept (prototype only)
+## Privacy properties
 
-- **Fake data.** The concept says "seed no fake data" for launch; this is a design prototype only.
+- No cookies, no localStorage/sessionStorage (tested), nothing leaves the browser in the demo.
+- No third-party requests (tested): MapLibre GL, fonts, glyphs, sprites and the **Protomaps basemap are self-hosted**; tiles come
+  from your own EU R2 bucket via the tile Worker. Strict CSP in the generated `_headers` (see `scripts/headers.ts`).
+
+## Deliberate differences from the concept
+
+- **Fake data** in the demo. The concept says "seed no fake data" for launch; production starts empty ("collecting").
 - **World view** is in here although the concept puts it after the MVP.
-- **Shrinkage prior m = 50** instead of 10: with realistic noise, m = 10 let 13-share hexes beat 400-share parks. Proposal: tune with real data or rank by a lower confidence bound.
+- **Shrinkage prior m = 50** instead of 10: with realistic noise, m = 10 let 13-share hexes beat 400-share parks.
 - **Submissions appear instantly** (local to the tab) so the flow is demoable; the real app publishes snapshots every 5–15 min.
-- **Share-card sizes**: 1200×630, 1080×1080 and 1080×1350 (concept lists 1080×1350 and 1600×900).
 - **Map colour** uses the smoothed score, so thin hexes don't flash extreme colours.
-- Snapshot cron, plausibility check and quarantine are MVP week 2. No service worker yet (manifest only).
 - D1 city ids are text slugs (`munich`) instead of the concept's integers.
 
-Not legal advice: the 24 h limiter, Turnstile and Cloudflare transfers need a lawyer's review before public launch.
+## Licence and credits
 
-Map data © OpenStreetMap contributors, basemap © Protomaps.
+MIT © 2026 Aleksandar Perisic / gledach: see [LICENSE](LICENSE).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), basemap by [Protomaps](https://protomaps.com).
+Fonts (Fraunces, IBM Plex, Noto Sans) under the SIL Open Font License. Full list: [NOTICE.md](NOTICE.md).

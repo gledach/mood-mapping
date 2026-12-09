@@ -8,7 +8,7 @@
   //     from R2, because static assets don't support Range). Nothing else runs.
   //   • all data is seeded demo data generated in the browser. No API, no database, no cron.
   //
-  // Deploy:   pnpm deploy         (see README, "Deploy your own on Cloudflare (free plan)")
+  // Deploy:   pnpm run deploy       (see README, "Deploy your own on Cloudflare (free plan)")
   // ──────────────────────────────────────────────────────────────────────────────────────────
   "name": "mood-mapping-demo",
   "main": "worker/demo.ts",
@@ -32,7 +32,7 @@
     // LIVE = the real product: submissions API, Turnstile, salted-hash limiter (Durable Objects),
     // D1 counters, 5-minute snapshot cron, server-rendered cards and embeds.
     // Needs a Workers PAID plan (cards render with WASM, snapshots take more than 10 ms CPU).
-    // Deploy:  pnpm deploy:live   (builds the app with VITE_LIVE flag on, then wrangler deploy --env live)
+    // Deploy:  pnpm deploy:live   (builds the app with --mode live, then wrangler deploy --env live)
     // Not used by the demo. See docs/MVP-PLAN.md and the README section "Live mode".
     // ────────────────────────────────────────────────────────────────────────────────────────
     "live": {

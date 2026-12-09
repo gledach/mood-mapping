@@ -13,7 +13,7 @@
  * SITE_URL (env or --site-url=…) is the public origin, needed for absolute og:image / link URLs.
  *   SITE_URL=https://mood.example.com pnpm build
  */
-import { mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, appendFileSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
@@ -86,6 +86,9 @@ if (!index.includes("og:image")) {
   const tags = ogTags(site, "munich", "en", { image: `${site}/card/munich-en-x.png`, page: `${site}/` });
   writeFileSync(indexPath, index.replace("</head>", `  ${tags}\n</head>`));
 }
+
+// licences travel with the site (OFL fonts, ODbL map data, libraries)
+copyFileSync(join(root, "NOTICE.md"), join(dist, "licenses.txt"));
 
 appendFileSync(join(dist, "_headers"), embedHeaders(await embedCsp()));
 console.log(`[build-static] ${cards} cards, ${CITIES.length * LANGS.length} share pages, ${CITIES.length * LANGS.length} embeds for ${site}`);

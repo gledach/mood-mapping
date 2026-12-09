@@ -2,18 +2,20 @@
 
 A small, static widget that shows how a city feels, for news sites and local blogs.
 
+Demo deployment (static pages, default): English at `/embed/{city}/`, German at `/embed/{city}/de/`.
+Live deployment (`env.live`): `/embed/{city}?lang=en|de`, rendered by the Worker from the published snapshot.
+
 ```html
-<iframe src="https://mood-mapping-preview.fizikaneri.workers.dev/embed/munich?lang=de"
+<iframe src="https://YOUR-DOMAIN/embed/munich/de/"
         title="So fühlt sich München – Mood Mapping"
         width="100%" height="330" style="border:0;max-width:640px"
         loading="lazy" referrerpolicy="no-referrer"></iframe>
 ```
 
-- Cities: `munich`, `starnberg`. Languages: `lang=en` (default) or `lang=de`.
+- Cities: `munich`, `starnberg`. Languages: English (default) or German.
 - Height: about 330 px on desktop, about 520 px on narrow phones (the map moves below the text).
 - Light and dark follow the reader's system setting.
 - Please keep a meaningful `title` on the iframe (screen readers announce it).
-- The production domain will replace the preview URL before launch.
 
 ## What the reader's browser loads
 
@@ -34,6 +36,8 @@ launch should confirm this together with the Cloudflare transfer question, since
 Cloudflare when the iframe loads).
 
 ## What it shows
+
+In the demo, the pages are generated at build time from seeded data and carry a "Demo data" badge. In live mode:
 
 The same data as the share cards ([CARDS.md](CARDS.md)): only the published snapshot of an unlocked city
 (28-day pattern, all ≥ k, rolled up). While a city is still collecting, it shows how many shares are missing

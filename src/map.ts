@@ -96,7 +96,7 @@ export function createMap(container: HTMLElement, center: [number, number], zoom
     fadeDuration: reducedMotion ? 0 : 300,
   });
   map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-  map.addControl(new AttributionControl({ compact: true }), "bottom-right");
+  map.addControl(new AttributionControl({ compact: matchMedia("(max-width: 700px)").matches }), "bottom-right");
   return new Promise((resolve) => {
     map.on("load", () => {
       map.addImage("hatch", hatchImage([31, 61, 59, 150], [0, 0, 0, 0]));

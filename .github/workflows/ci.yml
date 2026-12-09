@@ -14,6 +14,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secrets:
+    name: Secret scan (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          set -euo pipefail
+          v=8.30.1
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${v}/gitleaks_${v}_linux_x64.tar.gz" | tar xz gitleaks
+          ./gitleaks git --redact --verbose .
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -25,19 +40,32 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Typecheck (app, worker, worker tests)
+      - name: Typecheck (app, worker, worker tests, scripts)
         run: pnpm typecheck
-      - name: Unit tests (aggregation, k-anonymity, schema)
+      - name: Unit tests (aggregation, k-anonymity, disclosure, i18n, config)
         run: pnpm test:unit
-      - name: Basemap extracts (from the preview; git-ignored)
-        run: scripts/pull-tiles-from-preview.sh
-      - name: Build
+      - name: Week number for the basemap cache
+        id: date
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: Basemap extracts (Protomaps build, cached for a week; git-ignored)
+        uses: actions/cache@v4
+        id: tiles
+        with:
+          path: public/tiles
+          key: tiles-${{ hashFiles('scripts/fetch-tiles.sh') }}-${{ steps.date.outputs.week }}
+          restore-keys: tiles-${{ hashFiles('scripts/fetch-tiles.sh') }}-
+      - name: Fetch basemap extracts
+        if: steps.tiles.outputs.cache-hit != 'true'
+        run: bash scripts/fetch-tiles.sh
+      - name: Build (demo)
         run: pnpm build
+      - name: Build (live mode compiles too)
+        run: pnpm build:live && pnpm build
       - name: Worker integration tests (Miniflare via @cloudflare/vitest-plugin)
         run: pnpm test:worker
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
-      - name: Playwright smoke (desktop + mobile, local preview)
+      - name: Playwright (desktop + mobile, demo build on a local preview)
         run: pnpm test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -45,6 +73,3 @@ jobs:
           name: playwright-results
           path: test-results
           retention-days: 7
-
-# Deploys stay manual for now (`pnpm deploy` from a trusted machine).
-# TODO(Alek): to deploy from CI, add a scoped CLOUDFLARE_API_TOKEN as a GitHub Actions secret and a deploy job.

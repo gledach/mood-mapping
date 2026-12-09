@@ -385,6 +385,8 @@ function renderPrivacyTab() {
     <h3>${t("privacy.server")}</h3>
     <pre class="payload" tabindex="0" aria-label="${t("privacy.payloadAria")}">${state.lastPayload ? JSON.stringify(state.lastPayload, null, 2) : t("privacy.payloadEmpty")}</pre>
     <p class="note">${t(live.config ? "privacy.noteLive" : "privacy.note")}</p>
+    <h3>${t("credits.title")}</h3>
+    <p class="small credits">${t("credits.body")}</p>
   </div>`;
   void renderOffline();
   const r = el.querySelector<HTMLInputElement>("#k-range")!;
