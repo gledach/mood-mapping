@@ -2,6 +2,8 @@
 // the heavy seeded generator. Run: pnpm cards:seed  (output is committed: worker/seeded-cards.json)
 import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getCities } from "../src/data";
 import { ALL_TIME, citySummary, publish } from "../src/aggregate";
 
@@ -18,5 +20,5 @@ for (const id of ["munich", "starnberg"]) {
 }
 const body = JSON.stringify(out);
 const version = createHash("sha256").update(body).digest("hex").slice(0, 10);
-writeFileSync(new URL("../worker/seeded-cards.json", import.meta.url), JSON.stringify({ version, cities: out }));
+writeFileSync(join(dirname(fileURLToPath(import.meta.url)), "../worker/seeded-cards.json"), JSON.stringify({ version, cities: out }));
 console.log("seeded cards", version, body.length, "bytes");

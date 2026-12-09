@@ -40,7 +40,7 @@ describe("embed widget", () => {
     expect(html).not.toMatch(/<script|<iframe|<img|<link|@import|url\(/i);
     expect(foreignUrls(html)).toEqual([]);
     expect(html).toContain("How Starnberg feels");
-    expect(html).toContain("Preview data");
+    expect(html).toContain("Demo data");
     expect(html).toContain(`href="${ORIGIN}/?city=starnberg&amp;lang=en"`);
     expect(html).toContain('rel="noopener"');
     // the CSP hash covers exactly the inline stylesheet
@@ -59,7 +59,7 @@ describe("embed widget", () => {
     expect(html).toContain("Überwiegend Gelassen");
     expect(html).toContain("Aus 400 anonymen Einträgen");
     expect(html).toContain("Stand 09.12.2026, 14:00");
-    expect(html).not.toContain("Vorschaudaten");
+    expect(html).not.toContain("Demodaten");
     expect((html.match(/<polygon/g) ?? []).length).toBe(7);
     const etag = res.headers.get("etag")!;
     expect((await get("/embed/munich?lang=de", { headers: { "if-none-match": etag } })).status).toBe(304);
@@ -69,7 +69,7 @@ describe("embed widget", () => {
     await E.SNAPSHOTS.put(keys.latest("munich"), JSON.stringify(snap("collecting")), { customMetadata: { version: "20261209T1305Z" } });
     _resetSnapshotCache();
     const html = await (await get("/embed/munich")).text();
-    expect(html).toContain("Preview data");
+    expect(html).toContain("Demo data");
   });
 
   it("without the preview fallback a collecting city shows no numbers at all", () => {

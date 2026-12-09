@@ -53,6 +53,18 @@ describe("share cards", () => {
     expect(again.status).toBe(304);
   });
 
+  it("without the seeded fallback (live default) a collecting city gets a numbers-free card over HTTP", async () => {
+    const saved = E.CARD_SEEDED_FALLBACK;
+    E.CARD_SEEDED_FALLBACK = "false";
+    try {
+      const res = await get("/card/starnberg.png?lang=en&format=square");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-card-kind")).toBe("collecting");
+    } finally {
+      E.CARD_SEEDED_FALLBACK = saved;
+    }
+  });
+
   it("rejects unknown cities, formats and languages", async () => {
     expect((await get("/card/berlin.png")).status).toBe(404);
     expect((await get("/card/munich.png?format=huge")).status).toBe(400);

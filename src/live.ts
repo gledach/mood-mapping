@@ -1,5 +1,6 @@
 /**
- * Live API mode (flag: ?live=1). Off by default so the preview keeps working with seeded data only.
+ * Live API mode (flag: ?live=1, and only in builds made with `vite build --mode live`; __LIVE__ is false in the
+ * default demo build, so none of this runs and no /api request is ever made).
  * In live mode the picker posts to /api/mood after a Cloudflare Turnstile check. The map still shows
  * seeded data until the week-2 snapshot job publishes real aggregates.
  */
@@ -20,7 +21,7 @@ declare global {
   }
 }
 
-export const liveFlag = (params: URLSearchParams) => params.get("live") === "1";
+export const liveFlag = (params: URLSearchParams) => __LIVE__ && params.get("live") === "1";
 
 export async function loadConfig(): Promise<ApiConfig | null> {
   try {

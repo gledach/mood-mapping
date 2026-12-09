@@ -104,7 +104,7 @@ test("keyboard: picker opens with focus inside, mood radios use arrow keys, Esca
 });
 
 test("live picker (?live=1) passes axe", async ({ page }) => {
-  test.skip(!process.env.BASE_URL, "live mode needs the deployed Worker");
+  test.skip(!process.env.BASE_URL || !process.env.LIVE_E2E, "live mode needs a deployed `--env live` Worker (LIVE_E2E=1)");
   const mobile = test.info().project.name === "mobile";
   await page.goto("/?live=1");
   await expect(page.locator("body")).toHaveAttribute("data-live", "on", { timeout: 30_000 });
@@ -118,9 +118,8 @@ test("live picker (?live=1) passes axe", async ({ page }) => {
 });
 
 test("embed widget passes axe", async ({ page }) => {
-  test.skip(!process.env.BASE_URL, "the embed is served by the Worker");
   for (const lang of ["en", "de"]) {
-    await page.goto(`/embed/munich?lang=${lang}`);
+    await page.goto(process.env.LIVE_E2E ? `/embed/munich?lang=${lang}` : `/embed/munich/${lang === "de" ? "de/" : ""}`);
     await scan(page, `embed-${lang}`);
   }
 });

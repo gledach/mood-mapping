@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 // Offline mode is opt-in (Privacy tab). Once on, the shell and the last snapshot open without a network.
 test("offline mode: opt in, then the app shell (and last snapshot) open offline; turning off clears the cache", async ({ page, context }) => {
-  const live = !!process.env.BASE_URL;
+  const live = !!process.env.LIVE_E2E;
   const path = live ? "/?live=1&city=starnberg" : "/";
   await page.goto(path);
   await expect(page.locator("body")).toHaveAttribute("data-ready", "true", { timeout: 30_000 });

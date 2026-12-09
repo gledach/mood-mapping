@@ -14,10 +14,11 @@ export function acceptLanguages(h: string | null): string[] {
 
 const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-export function ogTags(origin: string, city: string, lang: Lang): string {
+/** Open Graph + Twitter tags. Live: the Worker renders /card/{city}.png; demo: pre-rendered static PNG and share page. */
+export function ogTags(origin: string, city: string, lang: Lang, opts: { image?: string; page?: string } = {}): string {
   const name = cityName(city, lang);
-  const page = `${origin}/?city=${city}&lang=${lang}`;
-  const img = `${origin}/card/${city}.png?lang=${lang}`;
+  const page = opts.page ?? `${origin}/?city=${city}&lang=${lang}`;
+  const img = opts.image ?? `${origin}/card/${city}.png?lang=${lang}`;
   const title = `${tr(lang, "embed.title", { city: name })} · Mood Mapping`;
   const desc = tr(lang, "meta.description");
   const alt = `${tr(lang, "embed.title", { city: name })}: ${tr(lang, "share.note")}`;

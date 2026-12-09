@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-// Live API flow: needs the deployed Worker (BASE_URL). Uses Cloudflare's always-pass Turnstile test key on preview.
+// LIVE MODE ONLY. Live API flow: needs the deployed live Worker (BASE_URL, LIVE_E2E=1). Uses Cloudflare's always-pass Turnstile test key on preview.
 // A unique user agent per run gives a fresh salted-hash limiter key, so reruns don't hit the 3 h cooldown.
-test.skip(!process.env.BASE_URL, "live API tests run against a deployed preview (set BASE_URL)");
+test.skip(!process.env.BASE_URL || !process.env.LIVE_E2E, "live API tests need a deployed `--env live` Worker (set BASE_URL and LIVE_E2E=1)");
 test.use({ userAgent: `MoodMappingE2E/${Date.now()}-${Math.random().toString(36).slice(2)} Chrome` });
 
 test("live mode: submit through Turnstile, then the server-side cooldown applies", async ({ page }) => {

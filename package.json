@@ -1,21 +1,25 @@
 {
   "name": "mood-mapping",
   "version": "0.1.0",
-  "description": "Mood Mapping clickable prototype (fake seeded data)",
+  "description": "Mood Mapping: an anonymous, aggregate-only mood map (open-source demo for the Cloudflare free plan)",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && tsx scripts/build-static.ts",
+    "build:live": "vite build --mode live",
     "preview": "vite preview --port 4173 --strictPort",
-    "typecheck": "tsc -p . && tsc -p worker && tsc -p tests/worker",
+    "typecheck": "tsc -p . && tsc -p worker && tsc -p tests/worker && tsc -p scripts",
     "test": "vitest run && vitest run -c vitest.worker.config.ts",
-    "test:e2e": "playwright test",
-    "deploy": "vite build && wrangler d1 migrations apply mood-mapping-preview --remote --env=\"\" && wrangler deploy --env=\"\"",
     "test:unit": "vitest run",
     "test:worker": "vitest run -c vitest.worker.config.ts",
-    "db:migrate:preview": "wrangler d1 migrations apply mood-mapping-preview --remote --env=\"\"",
-    "cards:seed": "tsx scripts/build-seeded-cards.ts"
+    "test:e2e": "playwright test",
+    "deploy": "vite build && tsx scripts/build-static.ts --require-site-url && wrangler deploy",
+    "deploy:live": "vite build --mode live && wrangler d1 migrations apply mood-mapping-live --remote --env live && wrangler deploy --env live",
+    "tiles:fetch": "bash scripts/fetch-tiles.sh",
+    "tiles:upload": "bash scripts/upload-tiles.sh",
+    "cards:seed": "tsx scripts/build-seeded-cards.ts",
+    "scan:secrets": "gitleaks git --redact -v ."
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "packageManager": "pnpm@10.34.6",
   "dependencies": {
     "@fontsource/fraunces": "^5.3.1",

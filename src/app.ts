@@ -15,6 +15,7 @@ import {
   type PublishedCell, type Summary, type TimeFilter,
 } from "./aggregate";
 import { cardAltText, drawCard, type CardFormat } from "./share";
+import { shareUrl, embedUrl } from "./urls";
 import { liveFlag, loadConfig, cooldownFor, submitMood as postMood, TurnstileField, timeLabel, type ApiConfig } from "./live";
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -443,11 +444,11 @@ function renderPulse() {
   const wob = last.map((v, i) => Math.max(0, Math.round((v / 4) * (1 + 0.15 * Math.sin(pulseTick * 0.9 + i)))));
   const s = summarize(wob);
   if (s.n < state.k) {
-    el.innerHTML = `<strong>${t(live.config ? "previewData" : "live")}</strong> · ${t("pulse.seedNone", { city: cname(c.id), k: state.k })}`;
+    el.innerHTML = `<strong>${t("previewData")}</strong> · ${t("pulse.seedNone", { city: cname(c.id), k: state.k })}`;
     return;
   }
   const mo = MOODS[s.dominant];
-  el.innerHTML = `<strong>${t(live.config ? "previewData" : "live")}</strong> · ${t("pulse.seed", { city: cname(c.id), n: fmtN(s.n), mood: `${mo.emoji} ${mlow(s.dominant)}`, m: 1 + (pulseTick % 9) })}`;
+  el.innerHTML = `<strong>${t("previewData")}</strong> · ${t("pulse.seed", { city: cname(c.id), n: fmtN(s.n), mood: `${mo.emoji} ${mlow(s.dominant)}`, m: 1 + (pulseTick % 9) })}`;
 }
 
 // ---------- map interactions ----------
@@ -744,10 +745,10 @@ async function renderCard() {
   a.href = canvas.toDataURL("image/png");
   a.download = `mood-mapping-${c.id}-${format}.png`;
   // Links unfurl with the server-rendered card (/card/{city}.png), which only ever uses the published snapshot.
-  ($("#share-link") as HTMLInputElement).value = `${location.origin}/?city=${c.id}&lang=${getLang()}`;
+  ($("#share-link") as HTMLInputElement).value = shareUrl(location.origin, c.id, getLang());
   $("#copy-link").textContent = t("share.copyLink");
   ($("#embed-code") as HTMLTextAreaElement).value =
-    `<iframe src="${location.origin}/embed/${c.id}?lang=${getLang()}" title="${t("embed.title", { city: cname(c.id) })} – Mood Mapping" width="100%" height="330" style="border:0;max-width:640px" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+    `<iframe src="${embedUrl(location.origin, c.id, getLang())}" title="${t("embed.title", { city: cname(c.id) })} – Mood Mapping" width="100%" height="330" style="border:0;max-width:640px" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
 }
 function openShare() {
   if (state.place === "world") setPlace(state.lastCity);

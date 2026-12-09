@@ -1,4 +1,5 @@
-import type { Env } from "./env";
+/** The only binding the tile route needs (so the demo Worker does not depend on D1, DOs or snapshots). */
+export interface TileEnv { TILES: R2Bucket }
 
 /** Serve the self-hosted PMTiles basemap from EU R2 with HTTP Range (static assets don't support Range). */
 const TILE_RE = /^\/tiles\/(world|region)\.pmtiles$/;
@@ -17,7 +18,7 @@ export function isTileRequest(url: URL) {
   return TILE_RE.test(url.pathname);
 }
 
-export async function serveTile(req: Request, env: Env, url: URL): Promise<Response> {
+export async function serveTile(req: Request, env: TileEnv, url: URL): Promise<Response> {
   const m = TILE_RE.exec(url.pathname)!;
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   const range = parseRange(req.headers.get("range"));

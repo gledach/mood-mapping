@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
-// Server-rendered cards, OG tags and the embed widget live in the Worker: run against the deployed preview.
-test.skip(!process.env.BASE_URL, "Worker routes run against a deployed preview (set BASE_URL)");
+// LIVE MODE ONLY: server-rendered cards, OG tags and the embed widget rendered by the live Worker.
+// The default demo serves pre-rendered static versions instead (see static-share.spec.ts).
+test.skip(!process.env.BASE_URL || !process.env.LIVE_E2E, "live-mode Worker routes: needs a deployed `--env live` Worker (set BASE_URL and LIVE_E2E=1)");
 const BASE = (process.env.BASE_URL ?? "").replace(/\/$/, "");
 const shots = process.env.SHOTS_DIR;
 

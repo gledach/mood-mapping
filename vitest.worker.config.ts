@@ -7,9 +7,9 @@ export default defineConfig(async () => {
   return {
     plugins: [
       cloudflareTest({
-        wrangler: { configPath: "./wrangler.jsonc" },
+        wrangler: { configPath: "./wrangler.jsonc", environment: "live" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations, DO_JURISDICTION: "none", COOLDOWN_MINUTES: "180", DAILY_CAP: "3" },
+          bindings: { TEST_MIGRATIONS: migrations, DO_JURISDICTION: "none", COOLDOWN_MINUTES: "180", DAILY_CAP: "3", CARD_SEEDED_FALLBACK: "true" },
         },
       }),
     ],

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
+import { headersFile } from "./scripts/headers";
 
 /** Emits /sw.js with the app shell precache list (entry + app chunk and their static imports and CSS). */
 function serviceWorker(): Plugin {
@@ -32,8 +33,20 @@ function serviceWorker(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [serviceWorker()],
+/** Emits the `_headers` file for static assets (CSP differs between demo and live builds). */
+function staticHeaders(live: boolean): Plugin {
+  return {
+    name: "mood-mapping-headers",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "_headers", source: headersFile(live) });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [serviceWorker(), staticHeaders(mode === "live")],
+  define: { __LIVE__: JSON.stringify(mode === "live") },
   build: { target: "es2022", chunkSizeWarningLimit: 1500, assetsInlineLimit: 0 },
   test: { include: ["tests/unit/**/*.test.ts"], environment: "node" },
-} as any);
+}) as any);

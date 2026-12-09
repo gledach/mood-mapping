@@ -39,6 +39,11 @@ function styleHash(): Promise<string> {
   return cssHash;
 }
 
+/** The embed's Content-Security-Policy: its own stylesheet (by hash) and nothing else; framable from anywhere. */
+export async function embedCsp(): Promise<string> {
+  return `default-src 'none'; style-src '${await styleHash()}'; img-src 'none'; frame-ancestors *; base-uri 'none'; form-action 'none'`;
+}
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function embedHtml(d: CardData, origin: string, generatedAt: string | null): string {
@@ -90,7 +95,7 @@ export async function serveEmbed(req: Request, env: Env, url: URL): Promise<Resp
     "content-type": "text/html; charset=utf-8",
     "cache-control": "public, max-age=300",
     etag,
-    "content-security-policy": `default-src 'none'; style-src '${await styleHash()}'; img-src 'none'; frame-ancestors *; base-uri 'none'; form-action 'none'`,
+    "content-security-policy": await embedCsp(),
     "referrer-policy": "no-referrer",
     "x-content-type-options": "nosniff",
     "permissions-policy": "geolocation=(), camera=(), microphone=(), interest-cohort=()",
