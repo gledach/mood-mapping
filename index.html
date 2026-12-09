@@ -91,6 +91,7 @@
         <li data-step="3" data-i18n="step.3">Where &amp; why</li>
         <li data-step="4" data-i18n="step.4">Done</li>
       </ol>
+      <p class="sr-only" id="pick-status" role="status"></p>
       <div class="step" data-step="1">
         <fieldset>
           <legend data-i18n="q.city">Which city are you in?</legend>
@@ -107,7 +108,7 @@
           <legend id="mood-legend" data-i18n="q.mood">Pick one mood</legend>
           <div class="mood-grid" id="mood-grid"></div>
         </fieldset>
-        <div class="step-actions"><button type="button" class="btn ghost" data-back>Back</button><button type="button" class="btn primary" data-next disabled id="mood-next" data-i18n="next">Next</button></div>
+        <div class="step-actions"><button type="button" class="btn ghost" data-back data-i18n="back">Back</button><button type="button" class="btn primary" data-next disabled id="mood-next" data-i18n="next">Next</button></div>
       </div>
       <div class="step" data-step="3" hidden>
         <fieldset>
@@ -121,7 +122,7 @@
         <p class="muted small" data-i18n="nofree">No free text, no account, no cookie. Only counters are stored: your tap becomes +1 on a number.</p>
         <div id="turnstile-box"></div>
         <p class="small" id="live-note" role="status"></p>
-        <div class="step-actions"><button type="button" class="btn ghost" data-back>Back</button><button type="button" class="btn primary" id="submit-mood" data-i18n="submit">Share my mood</button></div>
+        <div class="step-actions"><button type="button" class="btn ghost" data-back data-i18n="back">Back</button><button type="button" class="btn primary" id="submit-mood" data-i18n="submit">Share my mood</button></div>
       </div>
       <div class="step" data-step="4" hidden>
         <div id="reveal" aria-live="polite"></div>

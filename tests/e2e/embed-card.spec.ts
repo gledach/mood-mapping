@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 
 // Server-rendered cards, OG tags and the embed widget live in the Worker: run against the deployed preview.
 test.skip(!process.env.BASE_URL, "Worker routes run against a deployed preview (set BASE_URL)");
-const BASE = process.env.BASE_URL!.replace(/\/$/, "");
+const BASE = (process.env.BASE_URL ?? "").replace(/\/$/, "");
 const shots = process.env.SHOTS_DIR;
 
 test("embed: one first-party request, no cookies, no scripts, framable from a news site", async ({ page, context }) => {

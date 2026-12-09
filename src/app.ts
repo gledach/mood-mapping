@@ -580,6 +580,7 @@ function showStep(n: number) {
   });
   const first = document.querySelector<HTMLElement>(`#picker .step[data-step="${n}"] button:not([disabled]), #picker .step[data-step="${n}"] [tabindex="0"]`);
   first?.focus();
+  if (n !== currentStep) $("#pick-status").textContent = t("step.status", { n, name: t(`step.${n}` as never) });
   currentStep = n;
 }
 let currentStep = 1;
@@ -628,17 +629,23 @@ function initPicker() {
     else if (el.dataset.preason) {
       const i = Number(el.dataset.preason);
       if (pick.reasons.includes(i)) pick.reasons = pick.reasons.filter((x) => x !== i);
-      else pick.reasons = [...pick.reasons, i].slice(-2);
+      else {
+        const next = [...pick.reasons, i];
+        if (next.length > 2) $("#pick-status").textContent = t("reason.dropped", { reason: reasonName(next[0]) });
+        pick.reasons = next.slice(-2);
+      }
       renderPicker();
       (document.querySelector(`[data-preason="${i}"]`) as HTMLElement).focus();
     }
   });
   // radio-group arrow keys for moods
   $("#mood-grid").addEventListener("keydown", (e) => {
-    const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 5, ArrowLeft: -1, ArrowUp: -5 };
-    if (!(e.key in keys)) return;
+    // WAI-ARIA radio group pattern: Right/Down = next, Left/Up = previous (wrapping), Home/End = first/last
+    const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (!(e.key in keys) && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
-    pick.mood = ((pick.mood < 0 ? 0 : pick.mood) + keys[e.key] + M) % M;
+    const cur = pick.mood < 0 ? 0 : pick.mood;
+    pick.mood = e.key === "Home" ? 0 : e.key === "End" ? M - 1 : (cur + keys[e.key] + M) % M;
     renderPicker();
     (document.querySelector(`[data-pmood="${pick.mood}"]`) as HTMLElement).focus();
   });
@@ -732,6 +739,7 @@ async function renderCard() {
   const canvas = $("#card") as HTMLCanvasElement;
   await drawCard(canvas, format, input);
   ($("#card-alt") as HTMLTextAreaElement).value = cardAltText(input);
+  canvas.setAttribute("aria-label", cardAltText(input));
   const a = $("#download-card") as HTMLAnchorElement;
   a.href = canvas.toDataURL("image/png");
   a.download = `mood-mapping-${c.id}-${format}.png`;
