@@ -33,7 +33,8 @@ describe("embed widget", () => {
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(res.headers.get("x-frame-options")).toBeNull();
     const csp = res.headers.get("content-security-policy")!;
-    expect(csp).toContain("frame-ancestors *");
+    expect(csp).toContain("frame-ancestors 'self' https://moodmap.apsolut.dev https://*.apsolut.dev https://gledach.de https://www.gledach.de https://aleksandarperisic.com https://www.aleksandarperisic.com;");
+    expect(csp).not.toContain("frame-ancestors *");
     expect(csp).toContain("default-src 'none'");
     expect(csp).not.toContain("unsafe-inline");
     const html = await res.text();

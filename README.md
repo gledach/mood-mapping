@@ -3,7 +3,7 @@
 **A weather report for feelings.** Tap how you feel, see how your city feels, find where people are happiest, without
 accounts, cookies or tracking. Open source (MIT), privacy by design, runs on **Cloudflare's free plan**.
 
-**Live demo:** https://mood-mapping-demo.fizikaneri.workers.dev (seeded, fake data for Munich and Starnberg)
+**Live demo:** https://moodmap.apsolut.dev (also https://mood-mapping-demo.fizikaneri.workers.dev), seeded, fake data for Munich and Starnberg
 
 > **This repository is a demo.** The default build shows **synthetic data generated in your browser**; nothing you tap is
 > sent anywhere. The full product (submissions API, Turnstile, limiter, D1 counters, snapshot cron) is in the code
@@ -69,14 +69,28 @@ SITE_URL=https://mood-mapping-demo.<your-subdomain>.workers.dev pnpm run deploy
 `pnpm run deploy` = `vite build` + `scripts/build-static.ts` (cards, share pages, embeds) + `wrangler deploy`. Change the Worker name in
 `wrangler.jsonc` (`name`) if you like.
 
-**Optional: custom domain.** Add the domain to Cloudflare (DNS), then in `wrangler.jsonc` add
-`"routes": [{ "pattern": "mood.example.com", "custom_domain": true }]` and redeploy with `SITE_URL=https://mood.example.com`.
-Custom domains on Workers are free; the free plan limits still apply.
+**Custom domain.** This repository's `wrangler.jsonc` attaches `moodmap.apsolut.dev` (the `apsolut.dev` zone is on the same
+Cloudflare account; Cloudflare creates the DNS record and certificate). **Forks: delete the `routes` line** (and `workers_dev`)
+or replace the hostname with your own domain, which must be a zone on your Cloudflare account. Custom domains on Workers are free.
 
-**Optional: deploy from GitHub Actions.** `.github/workflows/deploy.yml` deploys after CI on `main`. It **skips cleanly** until you
-add the repository secrets `CLOUDFLARE_API_TOKEN` (an API token with *Workers Scripts: Edit*) and `CLOUDFLARE_ACCOUNT_ID`.
-Optionally set the repository variable `SITE_URL`; otherwise the workers.dev URL is looked up. Tiles are uploaded once by hand (step 4).
-Never commit tokens: use *Settings → Secrets and variables → Actions*.
+**Automatic deploys: Cloudflare Workers Builds (git integration).** No GitHub secrets needed; GitHub Actions only runs the tests.
+One-time setup in the Cloudflare dashboard (it needs a browser login and a GitHub authorization, so it can't be done from a script):
+
+1. **Workers & Pages** → select the Worker **`mood-mapping-demo`** → **Settings** → **Builds** → **Connect**.
+2. Choose **GitHub**. If asked, authorize the *Cloudflare Workers and Pages* GitHub app, and make sure it is installed on the
+   **gledach** organization with access to `gledach/mood-mapping` (GitHub → organization settings → GitHub Apps).
+3. Select the repository **`gledach/mood-mapping`** and set:
+   - **Production branch:** `main`
+   - **Root directory:** `/` (repository root)
+   - **Build command:** `pnpm install --frozen-lockfile && pnpm build`
+   - **Deploy command:** `npx wrangler deploy`
+   - **Build variables:** `SITE_URL` = `https://moodmap.apsolut.dev` (absolute Open Graph and embed links).
+     Optional: `EMBED_FRAME_ANCESTORS` (see [docs/EMBED.md](docs/EMBED.md)).
+   - Build cache: on (pnpm store).
+   - Non-production branch builds (Previews): off, unless you want preview URLs for branches.
+4. **Save**. Every push to `main` now builds and deploys the demo. Build logs: Worker → **Deployments** → **View build history**.
+
+The basemap tiles are not part of the build: upload them once with `pnpm tiles:fetch && pnpm tiles:upload` (steps 3–4 above).
 
 Check it worked: open the URL; the map shows hexes over Munich; `curl -I https://<your-url>/tiles/region.pmtiles -H 'Range: bytes=0-15'` returns `206`.
 

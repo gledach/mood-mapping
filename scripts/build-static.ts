@@ -23,6 +23,7 @@ import { cardData, cardSvg, CARD_SIZES, type CardFormat } from "../worker/card";
 import { embedCsp, embedHtml } from "../worker/embed";
 import { ogTags } from "../worker/og";
 import { embedHeaders } from "./headers";
+import { parseFrameAncestors } from "../shared/frame-ancestors";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
@@ -90,5 +91,7 @@ if (!index.includes("og:image")) {
 // licences travel with the site (OFL fonts, ODbL map data, libraries)
 copyFileSync(join(root, "NOTICE.md"), join(dist, "licenses.txt"));
 
-appendFileSync(join(dist, "_headers"), embedHeaders(await embedCsp()));
+const ancestors = parseFrameAncestors(process.env.EMBED_FRAME_ANCESTORS);
+appendFileSync(join(dist, "_headers"), embedHeaders(await embedCsp(ancestors)));
+console.log(`[build-static] embed frame-ancestors: ${ancestors.join(" ")}`);
 console.log(`[build-static] ${cards} cards, ${CITIES.length * LANGS.length} share pages, ${CITIES.length * LANGS.length} embeds for ${site}`);

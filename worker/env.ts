@@ -24,4 +24,6 @@ export interface Env {
   /** "true" on the preview only: share cards/embeds for cities below the threshold show labelled seeded data. */
   CARD_SEEDED_FALLBACK?: string;
   DAILY_CAP?: string;
+  /** Live mode: origins allowed to frame the embed (and hotlink tiles). See shared/frame-ancestors.ts. */
+  EMBED_FRAME_ANCESTORS?: string;
 }

@@ -7,6 +7,7 @@
     "build": "vite build && tsx scripts/build-static.ts",
     "build:live": "vite build --mode live",
     "preview": "vite preview --port 4173 --strictPort",
+    "serve:local": "tsx scripts/serve-local.mjs",
     "typecheck": "tsc -p . && tsc -p worker && tsc -p tests/worker && tsc -p scripts",
     "test": "vitest run && vitest run -c vitest.worker.config.ts",
     "test:unit": "vitest run",

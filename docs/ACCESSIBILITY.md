@@ -9,8 +9,8 @@ axe-core (`wcag2a`, `wcag2aa`, `wcag21a/aa`, `wcag22aa`, `best-practice`) on des
 - the map view and every tab (City mood, Happy places, List, Privacy)
 - every picker step: place, mood, where and why, the reveal
 - the share dialog
-- live mode (`?live=1`, deployed preview only): picker steps 1 and 3 with the Turnstile box
-- the embed widget in both languages (deployed preview only)
+- live mode (`?live=1`, deployed live Worker only): picker steps 1 and 3 with the Turnstile box
+- the embed widget in both languages (deployed live Worker only)
 
 The MapLibre WebGL canvas is excluded from the scan: it has no text, the map region has a label that points
 to the List tab, and the same numbers are in the legend and the list views.

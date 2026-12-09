@@ -6,7 +6,7 @@ Demo deployment (static pages, default): English at `/embed/{city}/`, German at 
 Live deployment (`env.live`): `/embed/{city}?lang=en|de`, rendered by the Worker from the published snapshot.
 
 ```html
-<iframe src="https://YOUR-DOMAIN/embed/munich/de/"
+<iframe src="https://moodmap.apsolut.dev/embed/munich/de/"
         title="So fühlt sich München – Mood Mapping"
         width="100%" height="330" style="border:0;max-width:640px"
         loading="lazy" referrerpolicy="no-referrer"></iframe>
@@ -25,8 +25,38 @@ credit "Open the mood map", which opens the full site in a new tab (`rel="noopen
 
 Response headers enforce this:
 
-- `Content-Security-Policy: default-src 'none'; style-src 'sha256-…'; img-src 'none'; frame-ancestors *; base-uri 'none'; form-action 'none'`
+- `Content-Security-Policy: default-src 'none'; style-src 'sha256-…'; img-src 'none'; frame-ancestors 'self' https://moodmap.apsolut.dev https://*.apsolut.dev https://gledach.de https://www.gledach.de https://aleksandarperisic.com https://www.aleksandarperisic.com; base-uri 'none'; form-action 'none'`
   (the hash covers only the widget's own stylesheet; the main app keeps `frame-ancestors 'none'`)
+
+## Who may embed it
+
+The widget can only be framed by its own origin and by an allowlist (`shared/frame-ancestors.ts`):
+
+`'self'`, `https://moodmap.apsolut.dev`, `https://*.apsolut.dev`, `https://gledach.de`, `https://www.gledach.de`,
+`https://aleksandarperisic.com`, `https://www.aleksandarperisic.com`.
+
+Other sites get a blank frame: the browser refuses to display a page whose `frame-ancestors` does not include them.
+Forks change the list with the build-time environment variable **`EMBED_FRAME_ANCESTORS`** (space- or comma-separated origins,
+`https://*.example.com` allowed for subdomains; `'self'` is always added; `*` is not accepted):
+
+```bash
+EMBED_FRAME_ANCESTORS="https://news.example https://*.news.example" SITE_URL=https://mood.example.com pnpm run deploy
+```
+
+In live mode (`env.live`) the same variable is a Worker var in `wrangler.jsonc`.
+
+## Basemap tiles and hotlinking
+
+The map tiles (`/tiles/*.pmtiles`) are served by the small demo Worker, which refuses cross-site hotlinking
+(`worker/tiles.ts`, `tileRequestAllowed`):
+
+- `Sec-Fetch-Site: same-origin` or `none` (the app itself, direct navigation): allowed.
+- Otherwise, if `Origin` or `Referer` is present: allowed only for our own origin or the allowlist above; others get **403**.
+- No browser metadata and no `Origin`/`Referer` (curl, scripts): allowed by default, because such clients can fake any header
+  anyway. Set `TILE_ALLOW_NO_ORIGIN` = `"false"` to refuse them too.
+
+This is a courtesy guard against other sites using our tiles and R2 reads, not an access control. The cost is a few header
+reads and string comparisons per tile request (see [DEMO-MODE.md](DEMO-MODE.md) for CPU).
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`, no `Set-Cookie`
 - `Cache-Control: public, max-age=300` with an `ETag` per snapshot version
 
@@ -41,4 +71,4 @@ In the demo, the pages are generated at build time from seeded data and carry a 
 
 The same data as the share cards ([CARDS.md](CARDS.md)): only the published snapshot of an unlocked city
 (28-day pattern, all ≥ k, rolled up). While a city is still collecting, it shows how many shares are missing
-and no numbers. On the preview, collecting cities show clearly labelled seeded data instead.
+and no numbers. With `CARD_SEEDED_FALLBACK=true`, collecting cities show clearly labelled seeded data instead.

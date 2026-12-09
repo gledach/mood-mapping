@@ -42,14 +42,14 @@ test("share dialog hands out the static share link and a static embed snippet; t
   await expect(page.locator("#embed-code")).toHaveValue(/src="[^"]+\/embed\/munich\/de\/"/);
 });
 
-test("embed: one first-party request, no cookies, no scripts, framable from a news site", async ({ page, context, baseURL }) => {
+test("embed: one first-party request, no cookies, no scripts, framable from an allowed site", async ({ page, context, baseURL }) => {
   const base = baseURL!.replace(/\/$/, "");
   // a different origin for the "news site" (Chrome blocks public → loopback frames, so locally use 127.0.0.1 vs localhost)
-  const host = /localhost/.test(base) ? base.replace("localhost", "127.0.0.1") : "https://news.example";
+  // deployed: an allowed foreign origin; locally no foreign origin is on the allowlist, so use the app's own origin ('self')
+  const host = /localhost/.test(base) ? base : "https://gledach.de";
   const mobile = test.info().project.name === "mobile";
   // Chrome's Local Network Access check blocks frames between loopback origins unless the "news site" is granted it
-  if (host !== "https://news.example") await context.grantPermissions(["local-network-access" as never], { origin: host });
-  await page.route(`${host}/**`, (r) => r.fulfill({
+  await page.route(`${host}/artikel`, (r) => r.fulfill({
     contentType: "text/html",
     body: `<!doctype html><html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="font-family:Georgia;margin:24px;max-width:700px;background:#fff">
       <h1>Lokalnachrichten</h1><p>Wie geht es der Stadt heute?</p>
@@ -64,7 +64,7 @@ test("embed: one first-party request, no cookies, no scripts, framable from a ne
   await expect(frame.getByRole("link", { name: "Zur Stimmungskarte" })).toHaveAttribute("target", "_blank");
   await expect(frame.locator("body")).toContainText("Demodaten");
   expect(requests.filter((u) => !u.startsWith(host) && !u.startsWith(base))).toEqual([]);
-  expect(requests.filter((u) => u.startsWith(base))).toHaveLength(1);
+  expect(requests.filter((u) => u.startsWith(`${base}/embed/`))).toHaveLength(1);
   expect(await context.cookies()).toEqual([]);
   if (shots) await page.screenshot({ path: `${shots}/${test.info().project.name}-16-embed-de.png`, fullPage: true });
 });
@@ -77,4 +77,40 @@ test("demo mode never calls an API, even with ?live=1", async ({ page }) => {
   await expect(page.locator("body")).not.toHaveAttribute("data-live", /.+/);
   await page.waitForTimeout(1500);
   expect(calls).toEqual([]);
+});
+
+test("embed: a site outside the allowlist cannot frame it; the app itself cannot be framed at all", async ({ page, context, baseURL, request }) => {
+  const base = baseURL!.replace(/\/$/, "");
+  const blocked = /localhost/.test(base) ? base.replace("localhost", "127.0.0.1") : "https://news.example";
+  const csp = (await request.get("/embed/munich/de/")).headers()["content-security-policy"];
+  expect(csp).toContain("frame-ancestors 'self' https://moodmap.apsolut.dev https://*.apsolut.dev https://gledach.de");
+  expect(csp).not.toContain("frame-ancestors *");
+  expect((await request.get("/")).headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+
+  if (blocked.startsWith("http://")) await context.grantPermissions(["local-network-access" as never], { origin: blocked });
+  await page.route(`${blocked}/x`, (r) => r.fulfill({
+    contentType: "text/html",
+    body: `<!doctype html><body><iframe id="e" src="${base}/embed/munich/"></iframe><iframe id="a" src="${base}/"></iframe></body>`,
+  }));
+  const violations: string[] = [];
+  page.on("console", (m) => { if (/frame-ancestors|Content Security Policy/i.test(m.text())) violations.push(m.text()); });
+  await page.goto(`${blocked}/x`, { waitUntil: "load" });
+  await page.waitForTimeout(2500);
+  const framed = page.frames().map((f) => f.url());
+  expect(framed.some((u) => u.startsWith(`${base}/embed/`)), `embed framed by ${blocked}: ${framed}`).toBe(false);
+  expect(framed.some((u) => u === `${base}/`), `app framed by ${blocked}`).toBe(false);
+  expect(violations.length).toBeGreaterThan(0);
+});
+
+test("tiles: same-origin and allowed sites get ranges, other sites are refused", async ({ request, baseURL }) => {
+  const base = baseURL!.replace(/\/$/, "");
+  const range = { range: "bytes=0-16383" };
+  const ok = async (extra: Record<string, string>) => (await request.get("/tiles/region.pmtiles", { headers: { ...range, ...extra } })).status();
+  expect(await ok({ "sec-fetch-site": "same-origin" })).toBe(206);
+  expect(await ok({ referer: `${base}/` })).toBe(206);
+  expect(await ok({ "sec-fetch-site": "cross-site", referer: "https://gledach.de/artikel" })).toBe(206);
+  expect(await ok({ "sec-fetch-site": "cross-site", origin: "https://www.aleksandarperisic.com" })).toBe(206);
+  expect(await ok({ "sec-fetch-site": "cross-site", referer: "https://hotlinker.example/" })).toBe(403);
+  expect(await ok({ origin: "https://hotlinker.example" })).toBe(403);
+  expect(await ok({ "sec-fetch-site": "cross-site" })).toBe(403);
 });

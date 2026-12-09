@@ -1,6 +1,7 @@
 import { CITIES, MOODS } from "../src/config";
 import { happinessIndex } from "../src/aggregate";
 import { cityName, fmtN, isLang, locale, moodName, tr, type Lang } from "../src/i18n";
+import { parseFrameAncestors } from "../shared/frame-ancestors";
 import { cardData, hexPolygons, type CardData } from "./card";
 import type { Env } from "./env";
 import { latestSnapshot } from "./snapshot-serve";
@@ -39,9 +40,12 @@ function styleHash(): Promise<string> {
   return cssHash;
 }
 
-/** The embed's Content-Security-Policy: its own stylesheet (by hash) and nothing else; framable from anywhere. */
-export async function embedCsp(): Promise<string> {
-  return `default-src 'none'; style-src '${await styleHash()}'; img-src 'none'; frame-ancestors *; base-uri 'none'; form-action 'none'`;
+/**
+ * The embed's Content-Security-Policy: its own stylesheet (by hash), nothing else, and framable only by the
+ * allowlist (shared/frame-ancestors.ts; EMBED_FRAME_ANCESTORS) plus its own origin.
+ */
+export async function embedCsp(frameAncestors: readonly string[]): Promise<string> {
+  return `default-src 'none'; style-src '${await styleHash()}'; img-src 'none'; frame-ancestors ${frameAncestors.join(" ")}; base-uri 'none'; form-action 'none'`;
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -95,7 +99,7 @@ export async function serveEmbed(req: Request, env: Env, url: URL): Promise<Resp
     "content-type": "text/html; charset=utf-8",
     "cache-control": "public, max-age=300",
     etag,
-    "content-security-policy": await embedCsp(),
+    "content-security-policy": await embedCsp(parseFrameAncestors(env.EMBED_FRAME_ANCESTORS)),
     "referrer-policy": "no-referrer",
     "x-content-type-options": "nosniff",
     "permissions-policy": "geolocation=(), camera=(), microphone=(), interest-cohort=()",

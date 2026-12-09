@@ -33,6 +33,9 @@ Cloudflare reports CPU time per invocation in the GraphQL Analytics API (`worker
 That is about 4× under the free plan's 10 ms limit even at p99.9. Wall time (p50 ≈ 150 ms) is R2 latency and does not count as CPU.
 The Worker bundle is 2.3 KiB. Re-run `scripts/measure-cpu.sh` after any change to `worker/demo.ts` or `worker/tiles.ts`.
 
+After adding the tile hotlink guard (2026-12-09, ~195 successful invocations on `moodmap.apsolut.dev`, including the Playwright run):
+CPU p50 0.60 ms, p90 1.13 ms, p99 2.32 ms, p99.9 2.94 ms. The guard adds only a few header reads and string comparisons.
+
 A daily budget: 100,000 Worker requests per day on the free plan. One map session fetches roughly 30–80 tile ranges
 (browsers cache them for a day), so the demo carries on the order of 1,500+ sessions a day before the limit; after that, only
 tile requests fail (the map goes blank, the rest of the page and the lists keep working). If you expect more traffic, put a custom domain in
