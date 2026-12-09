@@ -67,6 +67,17 @@ Siteverify** (no `remoteip` sent) → **limiter** → **+1 on D1 counters** in o
 
 Workers Logs (observability), invocation logs, Logpush and tail consumers are all off for the Worker (checked via the API, and pinned off in `wrangler.jsonc`). The code has no `console` calls, and the limiter only sees a salted hash. Account-level Logpush jobs could not be listed with the current token; check them in the dashboard (Analytics & Logs → Logpush) before launch.
 
+## Cycle 3: disclosure, languages, cards, embed, accessibility
+
+- **Daily stickiness and differencing guard**: the hex layout is fixed for the whole local day (28 full past days,
+  today excluded), five disjoint time atoms keep every published slice at 0 or ≥ k, and a city-level audit stops
+  subtraction between windows and totals. See [docs/DISCLOSURE.md](docs/DISCLOSURE.md).
+- **DE/EN**: detected from the browser, `?lang=de|en` switch, nothing stored. German basemap labels.
+- **Share cards** rendered in the Worker at `/card/{city}.png?format=x|square|portrait&lang=…`, with Open Graph
+  tags on `/?city=…&lang=…`. See [docs/CARDS.md](docs/CARDS.md).
+- **Embed** for local media at `/embed/{city}?lang=…`: one request, no JS, no cookies. See [docs/EMBED.md](docs/EMBED.md).
+- **Accessibility**: axe (WCAG 2.2 AA) and keyboard tests in Playwright. See [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md).
+
 ## Privacy properties of the prototype
 
 - No cookies, no localStorage/sessionStorage (tested), nothing leaves the browser.

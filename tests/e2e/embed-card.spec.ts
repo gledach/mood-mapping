@@ -10,9 +10,9 @@ test("embed: one first-party request, no cookies, no scripts, framable from a ne
   const host = "https://news.example";
   await page.route(`${host}/**`, (r) => r.fulfill({
     contentType: "text/html",
-    body: `<!doctype html><html lang="de"><body style="font-family:Georgia;margin:24px;max-width:700px;background:#fff">
+    body: `<!doctype html><html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="font-family:Georgia;margin:24px;max-width:700px;background:#fff">
       <h1>Lokalnachrichten</h1><p>Wie geht es der Stadt heute?</p>
-      <iframe src="${BASE}/embed/munich?lang=de" title="So fühlt sich München – Mood Mapping" width="100%" height="330" style="border:0;max-width:640px" loading="lazy" referrerpolicy="no-referrer"></iframe>
+      <iframe src="${BASE}/embed/munich?lang=de" title="So fühlt sich München – Mood Mapping" width="100%" height="${test.info().project.name === "mobile" ? 520 : 330}" style="border:0;max-width:640px" loading="lazy" referrerpolicy="no-referrer"></iframe>
       </body></html>`,
   }));
   const requests: string[] = [];
