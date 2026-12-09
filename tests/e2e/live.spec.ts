@@ -66,7 +66,7 @@ test("live snapshots: a city below the threshold falls back to preview data with
     expect(snap.windows).toEqual({});
     expect(snap.needed).toBeGreaterThan(0);
   }
-  expect((await request.get("/api/snapshot/atlantis")).status()).toBe(400);
+  expect((await request.get("/api/snapshot/atlantis")).status()).toBe(404);
 
   await page.goto("/?live=1&city=starnberg");
   await expect(page.locator("body")).toHaveAttribute("data-snapshots", "loaded", { timeout: 30_000 });

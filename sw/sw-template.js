@@ -8,7 +8,12 @@ const STATIC = "mm-static-v1";
 const DATA = "mm-data-v1";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  // Best effort per file: right after a deploy an old page may race a new sw.js; one missing file must not block install.
+  e.waitUntil(
+    caches.open(SHELL)
+      .then((c) => Promise.allSettled(PRECACHE.map((u) => c.add(u))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (e) => {

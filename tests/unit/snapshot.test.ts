@@ -41,6 +41,15 @@ describe("snapshot builder", () => {
     expect(snapshot.live).toBeNull();
   });
 
+  it("counts today's shares toward unlock progress, rounded up to 5", () => {
+    const today = hourLocal(NOW, "Europe/Berlin");
+    const one = buildSnapshot({ city: munich, rows: [{ cell: "", hour_local: today, mood: "calm", place_type: "", risk: 0, n: 7 }], reasons: [], now: NOW, k: 10, unlockAt: 250 });
+    expect(one.snapshot.needed).toBe(245); // 243 → 245
+    const none = buildSnapshot({ city: munich, rows: [], reasons: [], now: NOW, k: 10, unlockAt: 250 });
+    expect(none.snapshot.needed).toBe(250);
+    expect(none.snapshot.needed % 5).toBe(0);
+  });
+
   it("never publishes a number below k, and rolls thin hexes up to their parent", () => {
     const { snapshot } = buildSnapshot({ city: munich, rows: rows(), reasons: [], now: NOW, k: 10, unlockAt: 50 });
     expect(snapshot.status).toBe("unlocked");

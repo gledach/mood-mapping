@@ -60,11 +60,13 @@ export function buildSnapshot(inp: BuildInput): { snapshot: Snapshot; held: numb
   const liveHours = new Set([nowLocal, hourLocal(now - 3_600_000, city.tz)]);
   const live = new Array(M).fill(0);
   const todayMoods = new Array(M).fill(0);
+  let allShares = 0; // unlock progress counts today's shares too, so "N more shares" moves as people share
   const usualMoods = new Array(M).fill(0);
   for (const r of rows) {
     const m = moodIdx.get(r.mood);
     if (m === undefined) continue;
     const w = r.n * (r.risk ? RISK_WEIGHT : 1);
+    allShares += w;
     const { d, h, date } = dayHour(r.hour_local);
     if (liveHours.has(r.hour_local)) live[m] += w;
     if (date === today) todayMoods[m] += w;
@@ -87,12 +89,13 @@ export function buildSnapshot(inp: BuildInput): { snapshot: Snapshot; held: numb
   const data: CityData = { id: city.id, name: city.name, country: city.country, center: [city.lng, city.lat], zoom: 11, cells: cellData, cityWide, placeCounts, reasonCounts };
 
   const wf = windowFilters(nowDay, nowHour);
-  const total = citySummary(data, wf.all.f).n;
+  const total = Math.max(citySummary(data, wf.all.f).n, allShares);
   const unlocked = total >= inp.unlockAt;
   const version = new Date(now).toISOString().replace(/[-:]/g, "").slice(0, 13) + "Z";
   const base: Snapshot = {
     schema: 1, city: city.id, version, generated_at: new Date(now).toISOString(), k, prior_m: PRIOR_M, window_days: WINDOW_DAYS,
-    unlock_at: inp.unlockAt, status: unlocked ? "unlocked" : "collecting", needed: unlocked ? 0 : Math.max(1, Math.ceil(inp.unlockAt - total)),
+    unlock_at: inp.unlockAt, status: unlocked ? "unlocked" : "collecting", // rounded up to 5 so the public counter doesn't tick by exactly one share
+    needed: unlocked ? 0 : Math.max(5, Math.ceil((inp.unlockAt - total) / 5) * 5),
     windows: {}, hourly: null, live: null, today_vs_usual: null, reasons: {},
   };
   if (!unlocked) return { snapshot: base, held };

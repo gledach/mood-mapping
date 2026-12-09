@@ -438,11 +438,11 @@ function renderPulse() {
   const wob = last.map((v, i) => Math.max(0, Math.round((v / 4) * (1 + 0.15 * Math.sin(pulseTick * 0.9 + i)))));
   const s = summarize(wob);
   if (s.n < state.k) {
-    el.innerHTML = `<strong>Live</strong> · last 60 min in ${c.name}: fewer than ${state.k} shares, so nothing to show yet`;
+    el.innerHTML = `<strong>${live.config ? "Preview data" : "Live"}</strong> · last 60 min in ${c.name}: fewer than ${state.k} shares, so nothing to show yet`;
     return;
   }
   const mo = MOODS[s.dominant];
-  el.innerHTML = `<strong>Live</strong> · last 60 min in ${c.name}: <strong>${s.n.toLocaleString("en")}</strong> shares, mostly ${mo.emoji} ${mo.name.toLowerCase()} · snapshot refreshed ${1 + (pulseTick % 9)} min ago`;
+  el.innerHTML = `<strong>${live.config ? "Preview data" : "Live"}</strong> · last 60 min in ${c.name}: <strong>${s.n.toLocaleString("en")}</strong> shares, mostly ${mo.emoji} ${mo.name.toLowerCase()} · snapshot refreshed ${1 + (pulseTick % 9)} min ago`;
 }
 
 // ---------- map interactions ----------
