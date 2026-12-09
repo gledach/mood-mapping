@@ -10,8 +10,10 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/tiles/*", "/api/*"]
+    "run_worker_first": ["/tiles/*", "/api/*", "/card/*", "/embed/*", "/", "/index.html"]
   },
+  // Share-card fonts (OFL, see worker/fonts) are bundled as binary data; resvg's .wasm uses the built-in CompiledWasm rule.
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
   // Snapshot job every 5 minutes; with the pending → latest promotion visitors see data 5–10 minutes old.
   "triggers": { "crons": ["*/5 * * * *"] },
   "r2_buckets": [
@@ -41,7 +43,9 @@
     "COOLDOWN_MINUTES": "180",
     "DAILY_CAP": "6",
     "K_ANON": "10",
-    "CITY_UNLOCK": "250"
+    "CITY_UNLOCK": "250",
+    // Preview only: share cards and embeds show clearly labelled seeded data while a city is still collecting.
+    "CARD_SEEDED_FALLBACK": "true"
   },
   // No Workers Logs, no Logpush, no tail consumers: we don't want IPs in logs we control.
   "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false } },

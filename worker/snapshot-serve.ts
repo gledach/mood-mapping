@@ -1,6 +1,7 @@
 import { CITIES } from "../src/config";
 import type { Env } from "./env";
 import { keys } from "./publish";
+import type { Snapshot } from "../src/snapshot-types";
 
 /**
  * GET /api/snapshot/:city            latest published snapshot (short cache)
@@ -21,6 +22,19 @@ function headers(version: string, cache: string): Headers {
 }
 
 export function _resetSnapshotCache() { mem.clear(); }
+
+/** Latest published snapshot for a city (R2 via the same 30 s in-isolate cache), or null. */
+export async function latestSnapshot(env: Env, city: string): Promise<Snapshot | null> {
+  const now = Date.now();
+  let m = mem.get(city);
+  if (!m || now - m.at > MEM_TTL) {
+    const obj = await env.SNAPSHOTS.get(keys.latest(city));
+    if (!obj) return null;
+    m = { at: now, body: await obj.text(), version: obj.customMetadata?.version ?? "unknown" };
+    mem.set(city, m);
+  }
+  try { return JSON.parse(m.body) as Snapshot; } catch { return null; }
+}
 
 export async function serveSnapshot(req: Request, env: Env, url: URL): Promise<Response> {
   const [, , , city, version] = url.pathname.split("/");

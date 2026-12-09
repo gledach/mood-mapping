@@ -72,6 +72,7 @@ const en = {
   "download": "Download PNG",
   "share.note": "Cards only ever show city-level aggregates that passed the threshold. Posting stays manual.",
   "share.link": "Link with preview image",
+  "share.copyLink": "Copy link",
 
   "days.every": "Every day",
   "hours.all": "all day",
@@ -271,6 +272,7 @@ const de: Record<Key, string> = {
   "download": "PNG herunterladen",
   "share.note": "Die Bilder zeigen nur zusammengefasste Werte der ganzen Stadt über der Schwelle. Posten bleibt Handarbeit.",
   "share.link": "Link mit Vorschaubild",
+  "share.copyLink": "Link kopieren",
 
   "days.every": "Jeden Tag",
   "hours.all": "ganztägig",

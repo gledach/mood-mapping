@@ -72,6 +72,14 @@ export async function runSnapshots(env: Env, now = Date.now()): Promise<{ city: 
     const listed = await env.SNAPSHOTS.list({ prefix: `snapshots/${city.id}/v/` });
     const old = listed.objects.map((o) => o.key).filter((key) => now - versionTime(key.split("/").pop()!.replace(".json", "")) > RETAIN_MS);
     if (old.length) await env.SNAPSHOTS.delete(old);
+    // cached share cards: keep only the version that is live now
+    const liveVersion = (await env.SNAPSHOTS.head(keys.latest(city.id)))?.customMetadata?.version;
+    const cards = await env.SNAPSHOTS.list({ prefix: `cards/${city.id}/` });
+    const staleCards = cards.objects.map((o) => o.key).filter((key) => {
+      const v = key.split("/")[2];
+      return !v.startsWith("seeded-") && !(liveVersion && v.endsWith(liveVersion));
+    });
+    if (staleCards.length) await env.SNAPSHOTS.delete(staleCards);
 
     out.push({ city: city.id, promoted, built: snapshot.version, held, status: snapshot.status });
   }

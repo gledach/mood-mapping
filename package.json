@@ -12,7 +12,8 @@
     "deploy": "vite build && wrangler d1 migrations apply mood-mapping-preview --remote --env=\"\" && wrangler deploy --env=\"\"",
     "test:unit": "vitest run",
     "test:worker": "vitest run -c vitest.worker.config.ts",
-    "db:migrate:preview": "wrangler d1 migrations apply mood-mapping-preview --remote --env=\"\""
+    "db:migrate:preview": "wrangler d1 migrations apply mood-mapping-preview --remote --env=\"\"",
+    "cards:seed": "tsx scripts/build-seeded-cards.ts"
   },
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.34.6",
@@ -29,7 +30,9 @@
     "@cloudflare/vitest-plugin": "^1.11.1",
     "@cloudflare/workers-types": "^5.20261207.1",
     "@playwright/test": "^1.65.2",
+    "@resvg/resvg-wasm": "2.6.2",
     "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2",

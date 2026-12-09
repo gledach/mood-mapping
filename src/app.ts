@@ -735,6 +735,9 @@ async function renderCard() {
   const a = $("#download-card") as HTMLAnchorElement;
   a.href = canvas.toDataURL("image/png");
   a.download = `mood-mapping-${c.id}-${format}.png`;
+  // Links unfurl with the server-rendered card (/card/{city}.png), which only ever uses the published snapshot.
+  ($("#share-link") as HTMLInputElement).value = `${location.origin}/?city=${c.id}&lang=${getLang()}`;
+  $("#copy-link").textContent = t("share.copyLink");
 }
 function openShare() {
   if (state.place === "world") setPlace(state.lastCity);
@@ -754,6 +757,10 @@ function initShare() {
       dlg.querySelectorAll<HTMLButtonElement>("[data-format]").forEach((b) => b.setAttribute("aria-pressed", String(b === t)));
       void renderCard();
     }
+  });
+  $("#copy-link").addEventListener("click", async () => {
+    const input = $("#share-link") as HTMLInputElement;
+    try { await navigator.clipboard.writeText(input.value); $("#copy-link").textContent = t("alt.copied"); } catch { input.select(); }
   });
   $("#copy-alt").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(($("#card-alt") as HTMLTextAreaElement).value); $("#copy-alt").textContent = t("alt.copied"); } catch { ($("#card-alt") as HTMLTextAreaElement).select(); }

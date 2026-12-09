@@ -21,5 +21,7 @@ export interface Env {
   K_ANON?: string;
   /** Shares in 28 days before a city's live map opens (decision for Alek; default 250). */
   CITY_UNLOCK?: string;
+  /** "true" on the preview only: share cards/embeds for cities below the threshold show labelled seeded data. */
+  CARD_SEEDED_FALLBACK?: string;
   DAILY_CAP?: string;
 }
