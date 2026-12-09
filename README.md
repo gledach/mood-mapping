@@ -3,6 +3,21 @@
 **A weather report for feelings.** Tap how you feel, see how your city feels, find where people are happiest, without
 accounts, cookies or tracking. Open source (MIT), privacy by design, runs on **Cloudflare's free plan**.
 
+<p align="center">
+  <a href="https://moodmap.apsolut.dev"><img src="docs/screenshots/hero-heatmap.webp" alt="Close-up of the Munich mood heatmap: H3 hexes coloured from blue (low happiness) to yellow (high) over a light basemap, with the Happiness index legend in the bottom-left corner" width="620"></a>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="https://moodmap.apsolut.dev"><img src="docs/screenshots/picker.webp" alt="Mood picker: ‘How do you feel right now?’ with a grid of 10 moods, Joyful to Low, Calm selected" width="420"></a></td>
+    <td width="50%" align="center"><a href="https://moodmap.apsolut.dev"><img src="docs/screenshots/share-card.webp" alt="Share card: ‘Munich feels mostly content’, happiness index 59, mood breakdown bar and a dotted hex map, labelled demo data" width="420"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="https://moodmap.apsolut.dev"><img src="docs/screenshots/happy-places.webp" alt="Happy places list: Happiest areas in Munich, led by Around Olympiapark and Around Englischer Garten with a happiness index of 67" width="420"></a></td>
+    <td width="50%" align="center"><a href="https://moodmap.apsolut.dev"><img src="docs/screenshots/mobile.webp" alt="Mobile view: Mood Mapping header with city switcher (Munich, Starnberg, World), live pulse line and the Munich hex heatmap with the legend" width="420"></a></td>
+  </tr>
+</table>
+
 **Live demo:** https://moodmap.apsolut.dev (also https://mood-mapping-demo.fizikaneri.workers.dev), seeded, fake data for Munich and Starnberg
 
 > **This repository is a demo.** The default build shows **synthetic data generated in your browser**; nothing you tap is
