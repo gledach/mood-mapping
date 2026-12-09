@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Mood Mapping · how your city feels (prototype)</title>
+  <meta name="description" content="A public, anonymous map of how a city feels. Pick a mood in ten seconds; see where people are happiest. Prototype with fake data." />
+  <meta name="theme-color" content="#F6F2EA" />
+  <meta name="robots" content="noindex" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <a class="skip" href="#panel">Skip to the data panel</a>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">⬡</span>
+      <div>
+        <h1>Mood Mapping</h1>
+        <p class="tag">Prototype · fake data</p>
+      </div>
+    </div>
+    <nav class="places" aria-label="Choose a place">
+      <button type="button" data-place="munich" aria-pressed="true">Munich</button>
+      <button type="button" data-place="starnberg" aria-pressed="false">Starnberg</button>
+      <button type="button" data-place="world" aria-pressed="false">World</button>
+    </nav>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="open-share">Share card</button>
+      <button type="button" class="btn primary" id="open-picker">How do you feel?</button>
+    </div>
+  </header>
+
+  <div class="pulse" id="pulse" role="status" aria-live="off">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="pulse-text">Loading the latest snapshot…</span>
+  </div>
+
+  <main class="layout">
+    <div class="mapwrap">
+      <div id="map" role="region" aria-label="Map of aggregated moods. Use the List tab for the same data as text."></div>
+      <div class="legend" id="legend" aria-label="Map legend"></div>
+      <p class="honest">Mood of people who shared, not of the whole city.</p>
+    </div>
+
+    <section id="panel" class="panel" aria-label="Mood data" tabindex="-1">
+      <div class="when" id="when">
+        <div class="when-head">
+          <h2 class="eyebrow">When</h2>
+          <p id="when-summary" class="muted small"></p>
+        </div>
+        <div class="presets" role="group" aria-label="Time presets">
+          <button type="button" data-preset="all">All week</button>
+          <button type="button" data-preset="now">Right now</button>
+          <button type="button" data-preset="mornings">Weekday mornings</button>
+          <button type="button" data-preset="evenings">Evenings</button>
+          <button type="button" data-preset="weekend">Weekend</button>
+        </div>
+        <div class="hours">
+          <label>From <select id="hour-from"></select></label>
+          <label>to <select id="hour-to"></select></label>
+        </div>
+        <div class="days" role="group" aria-label="Days of the week" id="days"></div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Views">
+        <button role="tab" id="tab-map" aria-controls="view-map" aria-selected="true">City mood</button>
+        <button role="tab" id="tab-happy" aria-controls="view-happy" aria-selected="false" tabindex="-1">Happy places</button>
+        <button role="tab" id="tab-list" aria-controls="view-list" aria-selected="false" tabindex="-1">List</button>
+        <button role="tab" id="tab-privacy" aria-controls="view-privacy" aria-selected="false" tabindex="-1">Privacy</button>
+      </div>
+      <div role="tabpanel" id="view-map" aria-labelledby="tab-map" class="view"></div>
+      <div role="tabpanel" id="view-happy" aria-labelledby="tab-happy" class="view" hidden></div>
+      <div role="tabpanel" id="view-list" aria-labelledby="tab-list" class="view" hidden></div>
+      <div role="tabpanel" id="view-privacy" aria-labelledby="tab-privacy" class="view" hidden></div>
+    </section>
+  </main>
+
+  <button type="button" class="fab btn primary" id="open-picker-fab">How do you feel?</button>
+
+  <dialog id="picker" aria-labelledby="picker-title">
+    <form method="dialog" class="sheet" id="picker-form">
+      <div class="sheet-head">
+        <h2 id="picker-title">How do you feel right now?</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <ol class="stepper" aria-label="Steps">
+        <li data-step="1" aria-current="step">Place</li>
+        <li data-step="2">Mood</li>
+        <li data-step="3">Where &amp; why</li>
+        <li data-step="4">Done</li>
+      </ol>
+      <div class="step" data-step="1">
+        <fieldset>
+          <legend>Which city are you in?</legend>
+          <div class="chips" id="city-chips"></div>
+        </fieldset>
+        <div class="area-box">
+          <button type="button" class="btn ghost" id="use-area">Use my area (optional)</button>
+          <p class="muted small" id="area-status">Off by default. If you allow it, your phone turns the position into a ~0.74 km² hexagon and throws the coordinates away. The server never sees them.</p>
+        </div>
+        <div class="step-actions"><button type="button" class="btn primary" data-next>Next</button></div>
+      </div>
+      <div class="step" data-step="2" hidden>
+        <fieldset>
+          <legend>Pick one mood</legend>
+          <div class="mood-grid" id="mood-grid"></div>
+        </fieldset>
+        <div class="step-actions"><button type="button" class="btn ghost" data-back>Back</button><button type="button" class="btn primary" data-next disabled id="mood-next">Next</button></div>
+      </div>
+      <div class="step" data-step="3" hidden>
+        <fieldset>
+          <legend>Where are you? <span class="muted">(optional, one)</span></legend>
+          <div class="chips" id="place-chips"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Why? <span class="muted">(optional, up to two)</span></legend>
+          <div class="chips" id="reason-chips"></div>
+        </fieldset>
+        <p class="muted small">No free text, no account, no cookie. Only counters are stored: your tap becomes +1 on a number.</p>
+        <div class="step-actions"><button type="button" class="btn ghost" data-back>Back</button><button type="button" class="btn primary" id="submit-mood">Share my mood</button></div>
+      </div>
+      <div class="step" data-step="4" hidden>
+        <div id="reveal" aria-live="polite"></div>
+        <div class="step-actions"><button type="button" class="btn ghost" id="reveal-share">Make a share card</button><button type="button" class="btn primary" data-close>See the map</button></div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="share" aria-labelledby="share-title">
+    <div class="sheet wide">
+      <div class="sheet-head">
+        <h2 id="share-title">Share card</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <div class="formats" role="group" aria-label="Card format">
+        <button type="button" data-format="x" aria-pressed="true">X / LinkedIn link · 1200×630</button>
+        <button type="button" data-format="square" aria-pressed="false">Instagram · 1080×1080</button>
+        <button type="button" data-format="portrait" aria-pressed="false">LinkedIn / IG portrait · 1080×1350</button>
+      </div>
+      <div class="card-preview"><canvas id="card" role="img" aria-describedby="card-alt"></canvas></div>
+      <label class="alt-label" for="card-alt">Alt text (copy it with the image)</label>
+      <textarea id="card-alt" rows="3" readonly></textarea>
+      <div class="step-actions">
+        <button type="button" class="btn ghost" id="copy-alt">Copy alt text</button>
+        <a class="btn primary" id="download-card" download="mood-mapping.png" href="#">Download PNG</a>
+      </div>
+      <p class="muted small">Cards only ever show city-level aggregates that passed the threshold. Posting stays manual.</p>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Referrer-Policy: no-referrer
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), interest-cohort=()
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex
+/tiles/*
+  Cache-Control: public, max-age=86400
+/basemap/*
+  Cache-Control: public, max-age=86400

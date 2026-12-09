@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mood-mapping-preview",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Static prototype + a tiny Worker that serves the self-hosted PMTiles basemap from EU R2 with Range support.
+  // No database, no logs of ours. Fake data is generated in the browser.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/tiles/*"]
+  },
+  "r2_buckets": [{ "binding": "TILES", "bucket_name": "mood-mapping-tiles", "jurisdiction": "eu" }],
+  "observability": { "enabled": false }
+}
