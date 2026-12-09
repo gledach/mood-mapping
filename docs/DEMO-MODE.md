@@ -24,4 +24,16 @@ Cloudflare reports CPU time per invocation in the GraphQL Analytics API (`worker
 `scripts/measure-cpu.sh` fires a mix of realistic PMTiles range reads at a deployed demo and prints the percentiles
 (needs `CLOUDFLARE_API_TOKEN` with *Account Analytics: Read* and `CLOUDFLARE_ACCOUNT_ID`; it never prints them).
 
-Results of the first measurement are in the PR/commit history and the README of the release; re-run it after any change to `worker/demo.ts` or `worker/tiles.ts`.
+### Result (2026-12-09, Europe/Berlin; Cloudflare analytics, 417 successful tile invocations: 300 synthetic range reads + a full Playwright run with real map sessions)
+
+| | p50 | p75 | p90 | p99 | p99.9 |
+| --- | --- | --- | --- | --- | --- |
+| CPU time per request | 0.66 ms | 0.87 ms | 1.15 ms | 1.81 ms | 2.67 ms |
+
+That is about 4× under the free plan's 10 ms limit even at p99.9. Wall time (p50 ≈ 150 ms) is R2 latency and does not count as CPU.
+The Worker bundle is 2.3 KiB. Re-run `scripts/measure-cpu.sh` after any change to `worker/demo.ts` or `worker/tiles.ts`.
+
+A daily budget: 100,000 Worker requests per day on the free plan. One map session fetches roughly 30–80 tile ranges
+(browsers cache them for a day), so the demo carries on the order of 1,500+ sessions a day before the limit; after that, only
+tile requests fail (the map goes blank, the rest of the page and the lists keep working). If you expect more traffic, put a custom domain in
+front and add a Cache rule, or move to the paid plan (10 M requests included).

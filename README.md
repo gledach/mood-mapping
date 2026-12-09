@@ -3,7 +3,7 @@
 **A weather report for feelings.** Tap how you feel, see how your city feels, find where people are happiest, without
 accounts, cookies or tracking. Open source (MIT), privacy by design, runs on **Cloudflare's free plan**.
 
-**Live demo:** https://mood-mapping-preview.fizikaneri.workers.dev (seeded, fake data for Munich and Starnberg)
+**Live demo:** https://mood-mapping-demo.fizikaneri.workers.dev (seeded, fake data for Munich and Starnberg)
 
 > **This repository is a demo.** The default build shows **synthetic data generated in your browser**; nothing you tap is
 > sent anywhere. The full product (submissions API, Turnstile, limiter, D1 counters, snapshot cron) is in the code

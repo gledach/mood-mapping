@@ -27,7 +27,7 @@ describe("wrangler.jsonc: default config = free-plan demo", () => {
     expect(cfg.d1_databases).toBeUndefined();
     expect(cfg.durable_objects).toBeUndefined();
     expect(cfg.migrations).toBeUndefined();
-    expect(cfg.triggers).toBeUndefined();
+    expect(cfg.triggers).toEqual({ crons: [] });
     expect(cfg.vars).toBeUndefined();
     expect(cfg.r2_buckets.map((b: any) => b.binding)).toEqual(["TILES"]);
   });
