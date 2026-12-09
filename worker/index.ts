@@ -4,6 +4,7 @@
  * - /tiles/* self-hosted Protomaps basemap from EU R2 with Range support
  * - cron     snapshot job: D1 counters → k-anonymous JSON snapshots on EU R2 (visitors only read those)
  * - /card/*  server-rendered share cards (snapshot → SVG → PNG), cached per snapshot version in R2
+ * - /embed/* iframe widget for local media (static HTML, no JS, no cookies, framable)
  * - /        app shell with Open Graph tags for the city/language in the URL
  * - else     static app (Workers static assets)
  * We never log request bodies, IPs or user agents.
@@ -14,6 +15,7 @@ import { isTileRequest, serveTile } from "./tiles";
 import { runSnapshots } from "./publish";
 import { serveCard } from "./card";
 import { serveShell } from "./og";
+import { serveEmbed } from "./embed";
 
 export { Limiter, SaltKeeper } from "./limiter";
 
@@ -35,6 +37,7 @@ export default {
         return new Response("Card unavailable", { status: 503, headers: { "cache-control": "no-store", "retry-after": "60" } });
       }
     }
+    if (url.pathname.startsWith("/embed/")) return serveEmbed(req, env, url);
     if ((url.pathname === "/" || url.pathname === "/index.html") && (req.method === "GET" || req.method === "HEAD")) return serveShell(req, env, url);
     return env.ASSETS.fetch(req);
   },

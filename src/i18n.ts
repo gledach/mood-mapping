@@ -202,6 +202,11 @@ const en = {
   "embed.collecting": "Collecting: {n} more shares until the live map opens.",
   "embed.updated": "Updated {t}",
   "embed.preview": "Preview data",
+  "embed.summary": "Embed on a website",
+  "embed.codeLabel": "Embed code (iframe, no cookies, no tracking)",
+  "embed.based": "Based on {n} anonymous shares, aggregate only",
+  "embed.open": "Open the mood map",
+  "embed.mapAlt": "Hex map of {city} coloured by mood, only areas with enough shares",
 } as const;
 
 export type Key = keyof typeof en;
@@ -402,6 +407,11 @@ const de: Record<Key, string> = {
   "embed.collecting": "Sammelt noch: {n} Einträge, bis die echte Karte öffnet.",
   "embed.updated": "Stand {t}",
   "embed.preview": "Vorschaudaten",
+  "embed.summary": "Auf einer Website einbinden",
+  "embed.codeLabel": "Code zum Einbinden (iframe, ohne Cookies, ohne Tracking)",
+  "embed.based": "Aus {n} anonymen Einträgen, nur zusammengefasst",
+  "embed.open": "Zur Stimmungskarte",
+  "embed.mapAlt": "Sechseck-Karte von {city} nach Stimmung eingefärbt, nur Gebiete mit genug Einträgen",
 };
 
 const DICT: Record<Lang, Record<Key, string>> = { en, de };

@@ -738,6 +738,8 @@ async function renderCard() {
   // Links unfurl with the server-rendered card (/card/{city}.png), which only ever uses the published snapshot.
   ($("#share-link") as HTMLInputElement).value = `${location.origin}/?city=${c.id}&lang=${getLang()}`;
   $("#copy-link").textContent = t("share.copyLink");
+  ($("#embed-code") as HTMLTextAreaElement).value =
+    `<iframe src="${location.origin}/embed/${c.id}?lang=${getLang()}" title="${t("embed.title", { city: cname(c.id) })} – Mood Mapping" width="100%" height="330" style="border:0;max-width:640px" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
 }
 function openShare() {
   if (state.place === "world") setPlace(state.lastCity);

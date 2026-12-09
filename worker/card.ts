@@ -80,6 +80,21 @@ export function cardAlt(d: CardData): string {
   return d.kind === "seeded" ? `${alt} (${tr(l, "card.sourceProto")})` : alt;
 }
 
+/** SVG polygons for published hexes, fitted into a box (equirectangular, latitude-corrected). */
+export function hexPolygons(hexes: CardHex[], box: { x: number; y: number; w: number; h: number }, cityMean: number, stroke: string): string[] {
+  if (!hexes.length) return [];
+  const pts = hexes.flatMap((h) => cellToBoundary(h.id));
+  let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+  for (const [lat, lng] of pts) { minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat); minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng); }
+  const kx = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
+  const sc = Math.min(box.w / ((maxLng - minLng) * kx || 1), box.h / (maxLat - minLat || 1));
+  const ox = box.x + (box.w - (maxLng - minLng) * kx * sc) / 2, oy = box.y + (box.h - (maxLat - minLat) * sc) / 2;
+  return hexes.map((h) => {
+    const poly = cellToBoundary(h.id).map(([lat, lng]) => `${(ox + (lng - minLng) * kx * sc).toFixed(1)},${(oy + (maxLat - lat) * sc).toFixed(1)}`).join(" ");
+    return `<polygon points="${poly}" fill="${happinessColor(shrinkScore(h.n, h.mean, cityMean))}" fill-opacity="${h.res === 8 ? 1 : 0.6}" stroke="${stroke}" stroke-width="1"/>`;
+  });
+}
+
 export function cardSvg(d: CardData, fmt: CardFormat): string {
   const [W, H] = CARD_SIZES[fmt];
   const l = d.lang, city = cityName(d.cityId, l);
@@ -93,19 +108,7 @@ export function cardSvg(d: CardData, fmt: CardFormat): string {
     `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${fam}" font-weight="${weight}" font-size="${size}" fill="${fill}">${esc(s)}</text>`;
 
   // hex mini-map (only what the snapshot publishes)
-  if (d.hexes.length) {
-    const cityMean = d.summary?.mean ?? 0.3;
-    const pts = d.hexes.flatMap((h) => cellToBoundary(h.id));
-    let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-    for (const [lat, lng] of pts) { minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat); minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng); }
-    const kx = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
-    const sc = Math.min(mapBox.w / ((maxLng - minLng) * kx || 1), mapBox.h / (maxLat - minLat || 1));
-    const ox = mapBox.x + (mapBox.w - (maxLng - minLng) * kx * sc) / 2, oy = mapBox.y + (mapBox.h - (maxLat - minLat) * sc) / 2;
-    for (const h of d.hexes) {
-      const poly = cellToBoundary(h.id).map(([lat, lng]) => `${(ox + (lng - minLng) * kx * sc).toFixed(1)},${(oy + (maxLat - lat) * sc).toFixed(1)}`).join(" ");
-      parts.push(`<polygon points="${poly}" fill="${happinessColor(shrinkScore(h.n, h.mean, cityMean))}" fill-opacity="${h.res === 8 ? 1 : 0.6}" stroke="#f6f2ea" stroke-width="1"/>`);
-    }
-  }
+  parts.push(...hexPolygons(d.hexes, mapBox, d.summary?.mean ?? 0.3, "#f6f2ea"));
 
   const eyebrow = `MOOD MAPPING  ·  ${tr(l, "days.every")}, ${tr(l, "hours.all")}`.toUpperCase();
   parts.push(text(pad, pad + 8, wide ? 22 : 26, sans, "#615b52", eyebrow, 600));
