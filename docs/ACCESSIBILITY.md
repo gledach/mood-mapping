@@ -39,7 +39,7 @@ tabs follow the ARIA tabs pattern.
 - Colour is never the only signal: moods have emoji and names, hexes have a text equivalent in the list and popups,
   the legend explains roll-up ("merged into a wider area") in text.
 - `prefers-reduced-motion` turns off map fly-to animations and CSS transitions.
-- Targets are at least 24×24 px (axe `target-size`); main buttons are 44 px tall on mobile.
+- Targets are at least 24×24 px (axe `target-size`); primary buttons are 42 px, filter buttons 32–36 px tall.
 - Share cards come with copyable alt text; the embed has an `aria-label` on its map and bar.
 - Embed: please give the iframe a `title` (the snippet in the share dialog and docs/EMBED.md does).
 
