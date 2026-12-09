@@ -4,7 +4,7 @@
 accounts, cookies or tracking. Open source (MIT), privacy by design, runs on **Cloudflare's free plan**.
 
 <p align="center">
-  <a href="https://moodmap.apsolut.dev"><img src="docs/screenshots/hero-heatmap.webp" alt="Close-up of the Munich mood heatmap: H3 hexes coloured from blue (low happiness) to yellow (high) over a light basemap, with the Happiness index legend in the bottom-left corner" width="620"></a>
+  <a href="https://moodmap.apsolut.dev"><img src="docs/screenshots/hero-heatmap.webp" alt="Mood Mapping app showing the whole Munich mood heatmap: H3 hexes coloured from blue (low happiness) to yellow (high) across the city, with the header, the live pulse line and the Happiness index legend" width="100%"></a>
 </p>
 
 <table>
