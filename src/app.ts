@@ -169,7 +169,9 @@ function dataNote(): string {
   if (s.status === "collecting")
     return `<p class="data-note" data-status="collecting"><strong>${c.name} is collecting.</strong> ${s.needed.toLocaleString("en")} more shares until its live map opens. Until then you're seeing preview data.</p>`;
   const t = new Date(s.generated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const custom = liveWindowKey() ? "" : " Custom hours are shown for the whole city only; the hex map shows all times.";
+  const custom = state.preset === "now"
+    ? " “Right now” is shown for the whole city only, so hexes don't change during the day."
+    : liveWindowKey() ? "" : " Custom hours are shown for the whole city only; the hex map shows all times.";
   return `<p class="data-note" data-status="unlocked"><strong>Live data</strong> · snapshot from ${t}, published with a 5–10 min delay.${custom}</p>`;
 }
 

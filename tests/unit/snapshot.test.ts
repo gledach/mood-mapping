@@ -3,7 +3,7 @@ import { latLngToCell, gridDisk, getResolution } from "h3-js";
 import { CITIES, MOODS } from "../../src/config";
 import { buildSnapshot, dayHour, RISK_WEIGHT } from "../../worker/snapshot";
 import { applyQuarantine, type CounterRow } from "../../worker/quarantine";
-import { hourLocal } from "../../worker/time";
+import { hourLocal, addDays, patternRange } from "../../worker/time";
 import { riskFor } from "../../worker/plausibility";
 
 const munich = CITIES.find((c) => c.id === "munich")!;
@@ -92,6 +92,40 @@ describe("snapshot builder", () => {
     expect(RISK_WEIGHT).toBe(0.5);
     expect(risky.shares[stressed]).toBeLessThan(clean.shares[stressed]);
     expect(risky.mean).toBeGreaterThan(clean.mean);
+  });
+
+  it("daily stickiness: the hex layout of every fixed window is identical all day, whatever arrives today", () => {
+    const base = rows();
+    const today = hourLocal(NOW, "Europe/Berlin").slice(0, 10);
+    const runs = ["00:05", "09:40", "14:20", "23:55"].map((t, i) => {
+      const now = Date.parse(`${today}T${t}:00+01:00`);
+      // a burst of today's shares in thin hexes, growing over the day
+      const extra: CounterRow[] = gridDisk(centre, 3).slice(0, 12).map((c) => ({ cell: c, hour_local: hourLocal(now, "Europe/Berlin"), mood: "low", place_type: "", risk: 0, n: 3 * (i + 1) }));
+      return buildSnapshot({ city: munich, rows: [...base, ...extra], reasons: [], now, k: 10, unlockAt: 50 }).snapshot;
+    });
+    for (const key of ["all", "mornings", "evenings", "weekend"] as const) {
+      const layout = (s: (typeof runs)[number]) => JSON.stringify({ cells: s.windows[key]!.cells, areas: s.windows[key]!.areas });
+      for (const r of runs) expect(layout(r)).toBe(layout(runs[0]));
+    }
+    for (const r of runs) {
+      expect(r.windows.now!.cells).toEqual([]);
+      expect(r.windows.now!.areas).toEqual([]);
+    }
+  });
+
+  it("the pattern covers the 28 full days before today, not a sliding 28×24 hours", () => {
+    const { today, start, cutoff } = patternRange(NOW, "Europe/Berlin", 28);
+    expect(today).toBe("2026-12-09");
+    expect(start).toBe(addDays(today, -28));
+    expect(cutoff).toBe("2026-11-11T00");
+    const old: CounterRow[] = [
+      { cell: centre, hour_local: "2026-11-11T08", mood: "calm", place_type: "", risk: 0, n: 22 },
+      { cell: centre, hour_local: "2026-11-11T08", mood: "content", place_type: "", risk: 0, n: 18 },
+    ];
+    const tooOld: CounterRow[] = [{ cell: centre, hour_local: "2026-11-10T23", mood: "low", place_type: "", risk: 0, n: 40 }];
+    const s = buildSnapshot({ city: munich, rows: [...old, ...tooOld], reasons: [], now: NOW, k: 10, unlockAt: 10 }).snapshot;
+    expect(s.windows.all!.summary!.n).toBe(40);
+    expect(s.windows.all!.summary!.dominant).toBe(MOODS.findIndex((m) => m.id === "calm"));
   });
 
   it("parses local hours into weekday and hour", () => {

@@ -3,7 +3,7 @@ import { CELL_LEN, idx, pidx, areaName, type CellData, type CityData } from "../
 import { citySummary, happyAreas, happyPlaceTypes, happinessIndex, publish, summarize, topReasons, type Summary, type TimeFilter } from "../src/aggregate";
 import type { SnapSummary, SnapWindow, Snapshot, WindowKey } from "../src/snapshot-types";
 import { applyQuarantine, type CounterRow } from "./quarantine";
-import { hourLocal } from "./time";
+import { hourLocal, patternRange } from "./time";
 
 export const WINDOW_DAYS = 28;
 /** Shares flagged by the plausibility check count half in published numbers (k is applied after weighting). */
@@ -49,7 +49,17 @@ export function buildSnapshot(inp: BuildInput): { snapshot: Snapshot; held: numb
   const { city, now, k } = inp;
   const nowLocal = hourLocal(now, city.tz);
   const { d: nowDay, h: nowHour, date: today } = dayHour(nowLocal);
-  const { rows, held } = applyQuarantine(inp.rows);
+  const { start } = patternRange(now, city.tz, WINDOW_DAYS);
+  // Daily stickiness: the pattern (and its quarantine) only sees the full days before today, so it is the same
+  // on every run of the day. Today's shares get their own quarantine pass (with the pattern as context) and only
+  // feed the city-level live pulse and "today vs usual".
+  const inRange = inp.rows.filter((r) => r.hour_local.slice(0, 10) >= start);
+  const patternQ = applyQuarantine(inRange.filter((r) => r.hour_local.slice(0, 10) < today));
+  const allQ = applyQuarantine(inRange);
+  const rows = [...patternQ.rows, ...allQ.rows.filter((r) => r.hour_local.startsWith(today))];
+  const todayIn = inRange.filter((r) => r.hour_local.startsWith(today)).reduce((a, r) => a + r.n, 0);
+  const todayKept = allQ.rows.filter((r) => r.hour_local.startsWith(today)).reduce((a, r) => a + r.n, 0);
+  const held = patternQ.held + Math.max(0, todayIn - todayKept);
 
   // counters → the same [7][24][M] arrays the prototype uses (weighted by plausibility)
   const cells = new Map<string, Float64Array>();
@@ -104,7 +114,9 @@ export function buildSnapshot(inp: BuildInput): { snapshot: Snapshot; held: numb
     const { label, f } = wf[key];
     const s = citySummary(data, f);
     if (s.n < k) { base.windows[key] = { label, summary: null, cells: [], areas: [], happy_areas: [], happy_places: [] }; continue; }
-    const pub = publish(cellData, f, k);
+    // "Right now" moves every hour, so its hex layout would change during the day. It is published for the
+    // whole city only; the four fixed windows carry the hexes (concept: time filters at city level first).
+    const pub = key === "now" ? [] : publish(cellData, f, k);
     const areas = new Map<string, { id: string; res: 7 | 6 } & SnapSummary>();
     for (const p of pub) if ((p.level === "r7" || p.level === "r6") && p.groupId && p.summary) areas.set(p.groupId, { id: p.groupId, res: p.level === "r7" ? 7 : 6, ...snapSummary(p.summary) });
     const win: SnapWindow = {

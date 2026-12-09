@@ -3,7 +3,7 @@ import type { Snapshot } from "../src/snapshot-types";
 import type { Env } from "./env";
 import { buildSnapshot, WINDOW_DAYS, type ReasonRow } from "./snapshot";
 import type { CounterRow } from "./quarantine";
-import { hourLocal } from "./time";
+import { patternRange } from "./time";
 
 /**
  * Snapshot job (Cron Trigger). Reads D1 counters, builds the public snapshot per city and publishes it to R2 (EU).
@@ -51,7 +51,7 @@ export async function runSnapshots(env: Env, now = Date.now()): Promise<{ city: 
     }
 
     // 2. build a new snapshot from the counters (visitors never read D1; only this job does)
-    const cutoff = hourLocal(now - WINDOW_DAYS * 86_400_000, city.tz);
+    const { cutoff } = patternRange(now, city.tz, WINDOW_DAYS);
     const rows = (
       await env.DB.prepare(
         `SELECT cell, hour_local, mood, place_type, risk, SUM(n) AS n FROM mood_counts
